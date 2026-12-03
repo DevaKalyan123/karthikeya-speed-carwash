@@ -15,6 +15,23 @@ import detailing from "../../assets/shop/detailing.webp";
 import entrance from "../../assets/shop/shop-entrance.webp";
 import shopSign from "../../assets/shop/shop-sign.webp";
 import washBay from "../../assets/shop/wash-bay.webp";
+import foamWashPhoto from "../../assets/services/foam-wash.webp";
+import enginePhoto from "../../assets/services/engine-degreasing.webp";
+import windshieldPhoto from "../../assets/services/windshield-treatment.webp";
+import alloyPhoto from "../../assets/services/alloy-wheel.webp";
+import leatherPhoto from "../../assets/services/leather-treatment.webp";
+import headlightPhoto from "../../assets/services/headlight.webp";
+import tyrePhoto from "../../assets/services/tyre-treatment.webp";
+import ozonePhoto from "../../assets/services/ozone-treatment.webp";
+import ceramicPhoto from "../../assets/services/ceramic-coating.webp";
+import graphenePhoto from "../../assets/services/graphene-coating.webp";
+import teflonPhoto from "../../assets/services/teflon-coating.webp";
+import coatingPhoto from "../../assets/services/coating-application.webp";
+import buffingPhoto from "../../assets/services/rubbing-buffing.webp";
+import interiorPhoto from "../../assets/services/interior-cleaning.webp";
+import chromePhoto from "../../assets/services/chrome-treatment.webp";
+import acPhoto from "../../assets/services/ac-treatment.webp";
+import BeforeAfterGallery from "./BeforeAfterGallery";
 import "./Website.css";
 
 const shop = "Karthikeya Speed Car Wash & Detail";
@@ -22,7 +39,7 @@ const address = "59-12-12/1, Pinnamaneni, Polyclinic Rd, Gayatri Nagar, Krishna 
 const mapQuery = encodeURIComponent("Karthikeya Speed Car Wash, " + address);
 const directions = "https://www.google.com/maps/dir/?api=1&destination=" + mapQuery;
 const tel = "tel:+919267923927";
-const nav = [{ name: "Home", href: "#home" }, { name: "Services", href: "#services" }, { name: "About Us", href: "#about" }, { name: "Gallery", href: "#gallery" }, { name: "Contact", href: "#contact" }];
+const nav = [{ name: "Home", href: "#home" }, { name: "Services", href: "#services" }, { name: "About Us", href: "#about" }, { name: "Gallery", href: "#gallery" }, { name: "Before & After", href: "#before-after" }, { name: "Contact", href: "#contact" }];
 const heroSlides = [
   { image: heroWash, title: "PREMIUM CAR WASH", accent: "& DETAILING", text: "Give your car the care, cleanliness and shine it deserves." },
   { image: exterior, title: "A FRESH FINISH", accent: "EVERY DRIVE", text: "Refresh your vehicle's appearance with professional exterior care." },
@@ -35,7 +52,28 @@ const vehicles = [
 ];
 const gallery = [{ image: entrance, name: "Our service centre" }, { image: washBay, name: "Car wash area" }, { image: detailing, name: "Detailing in progress" }, { image: shopSign, name: "Find our workshop" }];
 const price = (n: string | number) => Number(n).toLocaleString("en-IN", { style: "currency", currency: "INR" });
-const servicePhoto = (name: string) => /interior|seat|upholstery|dashboard|vacuum|cabin/i.test(name) ? interior : /wash|wheel|tyre|rim|foam/i.test(name) ? heroWash : exterior;
+// Match specific service names before broad categories. Prices always come from the API.
+const servicePhoto = (name: string) => {
+  const label = name.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  if (/ozon|air purif|odou?r|saniti[sz]/.test(label)) return ozonePhoto;
+  if (/\bac\b|\ba c\b|air condition|duct|vent cleaning/.test(label)) return acPhoto;
+  if (/head\s*light|headlamp/.test(label)) return headlightPhoto;
+  if (/wind\s*shield|wind\s*screen|glass|water spot/.test(label)) return windshieldPhoto;
+  if (/engine|degreas/.test(label)) return enginePhoto;
+  if (/chrome|rust/.test(label)) return chromePhoto;
+  if (/leather/.test(label)) return leatherPhoto;
+  if (/tyre|tire/.test(label)) return tyrePhoto;
+  if (/alloy|wheel|\brim\b/.test(label)) return alloyPhoto;
+  if (/graphene/.test(label)) return graphenePhoto;
+  if (/ceramic/.test(label)) return ceramicPhoto;
+  if (/teflon/.test(label)) return teflonPhoto;
+  if (/rubbing|buffing|polish|wax|paint correction/.test(label)) return buffingPhoto;
+  if (/interior|internal|seat|upholstery|dashboard|vacuum|cabin/.test(label)) return interiorPhoto;
+  // Aqua, Delta and Nano have no separately labelled client panel; use coating application imagery.
+  if (/coating|aqua|delta|nano|sealant/.test(label)) return coatingPhoto;
+  if (/wash|foam|exterior|cleaning/.test(label)) return foamWashPhoto;
+  return foamWashPhoto;
+};
 
 function useCarousel(length: number, interval: number) {
   const [index, setIndex] = useState(0);
@@ -182,6 +220,7 @@ export default function Website() {
       <div className="ks-gallery-grid">{gallery.map((photo, i) => <button className="ks-gallery-item" data-reveal key={photo.name} onClick={e => { lastPhoto.current = e.currentTarget; setPreview(i); }} aria-label={"View " + photo.name}><img src={photo.image} alt={photo.name} loading="lazy" /><span>{photo.name}</span></button>)}</div>
     </section>
 
+    <BeforeAfterGallery />
     <section id="contact" className="ks-section ks-light">
       <Heading label="VISIT US TODAY">OUR LOCATION</Heading>
       <div className="ks-contact-grid" data-reveal>

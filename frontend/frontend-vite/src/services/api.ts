@@ -36,12 +36,13 @@ export interface AppointmentDetails {
 }
 
 export type PaymentMethod = "Cash" | "UPI";
+export type VehicleType = "Car" | "Bike";
 
 export interface CustomerInput {
   name?: string | null;
   mobile?: string | null;
   village?: string | null;
-  vehicles?: { car_make?: string | null; car_number?: string | null }[];
+  vehicles?: { vehicle_id?: number; vehicle_type?: VehicleType; car_make?: string | null; car_number?: string | null }[];
   service_date?: string | null;
   service_ids?: number[];
   amount?: string | null;
@@ -92,6 +93,7 @@ export const RequestAPI = {
     customer_name?: string | null;
     mobile?: string | null;
     car_make: string;
+    vehicle_type?: VehicleType;
     car_number: string;
     service_ids: number[];
     village?: string | null;
@@ -109,6 +111,7 @@ export const AdminAPI = {
     params: { status, appointment_status: appointmentStatus, payment_status: paymentStatus },
   }),
   getRequest: (id: number) => api.get(`/admin/requests/${id}`),
+  correctVehicleNumber: (id: number, car_number: string) => api.put(`/admin/requests/${id}/vehicle-number`, { car_number }),
   acceptAppointment: (id: number) => api.post(`/admin/requests/${id}/accept`),
   cancelRequest: (id: number, reason?: string) => api.post(`/admin/requests/${id}/cancel`, { reason }),
   suggestSlots: (id: number, slots: SlotInput[]) => api.post(`/admin/requests/${id}/suggest-slots`, { slots }),
@@ -118,11 +121,12 @@ export const AdminAPI = {
   deleteAllInvoices: (expectedIds: number[]) => api.delete("/admin/invoices/all", {
     data: { confirmation: "DELETE ALL", expected_count: expectedIds.length, expected_ids: expectedIds },
   }),
-  getCustomers: (search = "") => api.get("/admin/customers", { params: { search } }),
+  getCustomers: (search = "", date = "") => api.get("/admin/customers", { params: { search, date } }),
   getCustomerHistory: (id: number) => api.get(`/admin/customers/${id}/history`),
   addCustomer: (data: CustomerInput) => api.post("/admin/customers", data),
+  updateCustomer: (id: number, data: CustomerInput) => api.put(`/admin/customers/${id}`, data),
   deleteCustomer: (id: number) => api.delete(`/admin/customers/${id}`),
-  exportCustomers: (search = "") => api.get("/admin/customers/export", { params: { search }, responseType: "blob" }),
+  exportCustomers: (search = "", date = "") => api.get("/admin/customers/export", { params: { search, date }, responseType: "blob" }),
   getProfile: () => api.get("/admin/profile"),
   updateProfile: (data: { name: string; mobile: string; current_password: string; new_password: string }) => api.put("/admin/profile", data),
 };
@@ -140,7 +144,7 @@ export const InvoiceAPI = {
 export const PaymentAPI = {
   selectMethod: (id: number, payment_method: PaymentMethod, tip_amount = "0.00") => api.post(`/payments/${id}/select-method`, { payment_method, tip_amount }),
   getPending: () => api.get("/payments/admin/pending"),
-  pay: (id: number, data: { payment_method: PaymentMethod; amount: string; transaction_id?: string }) => api.post(`/payments/${id}/pay`, data),
+  pay: (id: number, data: { payment_method: PaymentMethod; amount: string; tip_amount?: string; transaction_id?: string }) => api.post(`/payments/${id}/pay`, data),
   reject: (id: number) => api.post(`/payments/${id}/reject`),
 };
 

@@ -82,7 +82,7 @@ export default function MyBills() {
           <div className="flex justify-between text-green-700"><span>Tips</span><span>{money(bill.tip_amount)}</span></div>
           <div className="flex justify-between font-bold text-xl border-t border-sky-200 pt-3"><span>Final Paid Amount</span><span className="text-sky-700">{money(bill.total_amount)}</span></div>
         </div>
-        <div className="text-sm space-y-2 mt-4 text-slate-600"><p>Payment Method: {bill.payment_method === "UPI" ? "PhonePe / UPI" : bill.payment_method || "—"}</p>{bill.transaction_id && <p>Transaction ID: {bill.transaction_id}</p>}{bill.paid_at && <p>Paid on: {new Date(bill.paid_at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })}</p>}</div>
+        <div className="text-sm space-y-2 mt-4 text-slate-600"><p>Payment Method: {bill.payment_method === "UPI" ? "PP" : bill.payment_method || "—"}</p>{bill.transaction_id && <p>Transaction ID: {bill.transaction_id}</p>}{bill.paid_at && <p>Paid on: {new Date(bill.paid_at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })}</p>}</div>
         <button onClick={() => download(bill)} disabled={downloading !== null} className="primary-btn mt-5 flex items-center gap-2"><Download size={18} /> {downloading === bill.invoice_id ? "Downloading..." : "Download Bill"}</button>
       </div>)}
     </div>

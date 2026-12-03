@@ -31,7 +31,7 @@ def select_payment_method(invoice_id):
         return error("Payment selection is not available", 409)
     data = request.get_json(silent=True)
     if not isinstance(data, dict) or data.get("payment_method") not in ("Cash", "UPI"):
-        return error("Select Cash or UPI")
+        return error("Select Cash or PP")
     try:
         raw_tip = data.get("tip_amount", "0.00")
         if raw_tip is None or raw_tip == "":
@@ -90,16 +90,36 @@ def record_payment(invoice_id):
         return error("Invoice not found", 404)
     if invoice.payment_status == "Paid":
         return error("Invoice already paid", 409)
-    if invoice.payment_status != "Awaiting Confirmation" or invoice.request.status == "Cancelled":
-        return error("Waiting for customer payment selection", 409)
+    if invoice.payment_status not in ("Unpaid", "Awaiting Confirmation") or invoice.request.status == "Cancelled":
+        return error("Payment cannot be recorded for this invoice", 409)
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
         return error("Invalid request body")
-    method = invoice.requested_payment_method
-    if method not in ("Cash", "UPI") or data.get("payment_method", method) != method:
-        return error("Payment method does not match customer selection")
+    # Admin may record an actual received payment even without a customer request.
+    if invoice.payment_status == "Awaiting Confirmation":
+        method = invoice.requested_payment_method
+        if method not in ("Cash", "UPI") or data.get("payment_method", method) != method:
+            return error("Payment method does not match customer selection")
+    else:
+        method = data.get("payment_method")
+        if method not in ("Cash", "UPI"):
+            return error("Select Cash or PP")
     paid = sum((p.amount for p in invoice.payments), Decimal("0.00"))
-    balance = invoice.total_amount - paid
+    # The input is the final actual tip, not an additional tip on top of the customer's proposal.
+    try:
+        raw_tip = data.get("tip_amount", invoice.tip_amount or Decimal("0.00"))
+        tip = Decimal(str(raw_tip if raw_tip not in (None, "") else "0.00"))
+        limit = Decimal("9999999999.99")
+        if not tip.is_finite() or tip < 0 or tip > limit or tip != tip.quantize(Decimal("0.01")):
+            raise ValueError()
+        if paid and tip != (invoice.tip_amount or Decimal("0.00")):
+            return error("Cannot change tips after a payment has been recorded", 409)
+        total = invoice.service_amount + tip
+        if total > limit:
+            raise ValueError()
+    except (ValueError, InvalidOperation, TypeError):
+        return error("Enter a valid optional tip with up to two decimal places")
+    balance = total - paid
     if balance <= 0:
         return error("No outstanding balance", 409)
     try:
@@ -111,17 +131,20 @@ def record_payment(invoice_id):
     if amount != balance:
         return error(f"Received amount must be {balance:.2f}")
     transaction_id = data.get("transaction_id")
-    if method == "UPI":
-        if not isinstance(transaction_id, str) or not transaction_id.strip() or len(transaction_id.strip()) > 100:
-            return error("Valid UPI transaction reference is required")
+    if method == "UPI" and transaction_id not in (None, ""):
+        if not isinstance(transaction_id, str) or len(transaction_id.strip()) > 100:
+            return error("Invalid transaction reference")
         transaction_id = transaction_id.strip()
-        if Payment.query.filter_by(transaction_id=transaction_id).first():
+        transaction_id = transaction_id or None
+        if transaction_id and Payment.query.filter_by(transaction_id=transaction_id).first():
             return error("Transaction ID already exists", 409)
     else:
         transaction_id = None
     try:
         payment = Payment(invoice_id=invoice.id, amount=amount, payment_method=method, transaction_id=transaction_id)
         db.session.add(payment)
+        invoice.tip_amount = tip
+        invoice.total_amount = total
         invoice.payment_status = "Paid"
         db.session.commit()
         return jsonify({"success": True, "message": "Payment confirmed and bill closed successfully", "invoice_id": invoice.id,

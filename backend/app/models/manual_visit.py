@@ -21,6 +21,7 @@ class ManualVisit(db.Model):
             "manual_visit_id": self.id,
             "request_id": None,
             "source": "Manual",
+            "vehicle_type": ", ".join(dict.fromkeys(v.get("vehicle_type") or "Car" for v in self.vehicles_snapshot)),
             "service_date": self.service_date.isoformat(),
             "created_at": self.created_at.isoformat() if self.created_at else None,
             "car_name": ", ".join(v.get("car_make") or "" for v in self.vehicles_snapshot if v.get("car_make")),

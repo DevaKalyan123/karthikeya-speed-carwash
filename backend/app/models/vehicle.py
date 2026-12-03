@@ -7,7 +7,9 @@ class Vehicle(db.Model):
     customer_id = db.Column(db.Integer, db.ForeignKey("customers.id"), nullable=False)
     # Keep the existing physical column for backward compatibility.
     car_name = db.Column(db.String(100), nullable=True)
+    vehicle_type = db.Column(db.String(10), nullable=False, default="Car", server_default="Car")
     car_number = db.Column(db.String(20), unique=True, nullable=True)
     created_at = db.Column(db.DateTime(timezone=True), server_default=db.func.now())
     customer = db.relationship("Customer", back_populates="vehicles")
     requests = db.relationship("ServiceRequest", back_populates="vehicle")
+    __table_args__ = (db.CheckConstraint("vehicle_type IN ('Car', 'Bike')", name="ck_vehicles_vehicle_type"),)

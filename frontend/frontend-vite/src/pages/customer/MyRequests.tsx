@@ -11,6 +11,7 @@ interface RequestData extends AppointmentDetails {
   request_id: number;
   car_name: string;
   car_make?: string;
+  vehicle_type?: "Car" | "Bike";
   customer_name: string;
   mobile: string;
   booking_source?: string;
@@ -168,9 +169,9 @@ export default function MyRequests() {
                 {req.appointment_status === "Pending" ? "Pending Approval" : req.appointment_status}
               </span>
             </div>
-            <p className="text-slate-500 mt-2">{req.car_number}</p>
+            <p className="text-slate-500 mt-2">{req.vehicle_type || "Car"} · {req.car_number}</p>
             {(req.customer_name || req.mobile) && <p className="text-sm text-slate-600 mt-1">{[req.customer_name, req.mobile].filter(Boolean).join(" · ")}</p>}
-            {req.booking_source === "Management" && <p className="text-xs text-sky-700 font-semibold mt-2">Staff-assisted booking</p>}
+            {(req.booking_source === "Management" || req.booking_source === "Admin") && <p className="text-xs text-sky-700 font-semibold mt-2">{req.booking_source === "Admin" ? "Admin-assisted booking" : "Staff-assisted booking"}</p>}
             <div className="bg-slate-50 rounded-xl p-4 mt-5 space-y-3">
               <div className="flex items-center gap-3"><CalendarDays size={20} className="text-sky-600" /> {formatDate(req.appointment_date)}</div>
               {(req.confirmed_start_time || req.preferred_start_time) && <div className="flex items-center gap-3"><Clock size={20} className="text-sky-600" />
@@ -223,13 +224,13 @@ export default function MyRequests() {
                     {(["Cash", "UPI"] as const).map((method) => {
                       const id = req.invoice_id!;
                       const Icon = method === "Cash" ? Banknote : Smartphone;
-                      return <button key={method} type="button" aria-pressed={methods[id] === method} disabled={paymentId !== null || loading || loadError} onClick={() => setMethods(prev => ({ ...prev, [id]: method }))} className={`flex items-center justify-center gap-2 rounded-xl border p-3 text-sm font-semibold ${methods[id] === method ? "border-sky-600 bg-sky-100 text-sky-800" : "bg-white border-slate-200"}`}><Icon size={18} />{method === "UPI" ? "PhonePe / UPI" : "Cash"}</button>;
+                      return <button key={method} type="button" aria-pressed={methods[id] === method} disabled={paymentId !== null || loading || loadError} onClick={() => setMethods(prev => ({ ...prev, [id]: method }))} className={`flex items-center justify-center gap-2 rounded-xl border p-3 text-sm font-semibold ${methods[id] === method ? "border-sky-600 bg-sky-100 text-sky-800" : "bg-white border-slate-200"}`}><Icon size={18} />{method === "UPI" ? "PP" : "Cash"}</button>;
                     })}
                   </div>
-                  <p className="text-xs text-slate-600">{methods[req.invoice_id] === "UPI" ? "Manual UPI mode: this sends a request only. Online payment is not yet integrated." : "Pay at the service center. Admin will confirm the received payment."}</p>
+                  <p className="text-xs text-slate-600">{methods[req.invoice_id] === "UPI" ? "Manual PP mode: this sends a request only. Online payment is not yet integrated." : "Pay at the service center. Admin will confirm the received payment."}</p>
                   <button className="primary-btn w-full" disabled={!validTip || !methods[req.invoice_id] || paymentId !== null || loading || loadError} onClick={() => submitPayment(req.invoice_id!)}>{paymentId === req.invoice_id ? "Submitting..." : "Send Payment Request"}</button>
                 </div>}
-                {req.payment_status === "Awaiting Confirmation" && <div className="bg-amber-100 text-amber-800 p-3 rounded-lg text-sm"><p className="font-semibold">Awaiting Admin Confirmation</p><p>Selected: {req.requested_payment_method === "UPI" ? "PhonePe / UPI" : req.requested_payment_method}</p><p className="mt-1">Your bill will close after payment is verified. Refresh to check status.</p></div>}
+                {req.payment_status === "Awaiting Confirmation" && <div className="bg-amber-100 text-amber-800 p-3 rounded-lg text-sm"><p className="font-semibold">Awaiting Admin Confirmation</p><p>Selected: {req.requested_payment_method === "UPI" ? "PP" : req.requested_payment_method}</p><p className="mt-1">Your bill will close after payment is verified. Refresh to check status.</p></div>}
                 {req.payment_status === "Paid" && <div className="bg-green-100 text-green-800 rounded-lg p-3 text-sm"><p className="font-semibold flex gap-2"><CheckCircle2 size={18} /> Bill Closed</p><Link to={`${base}/bills`} className="underline font-semibold">View invoice in My Bills</Link></div>}
               </div>
             )}

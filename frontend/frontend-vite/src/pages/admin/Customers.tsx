@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
-import { Download, Search, Plus, Trash2, UserPlus, RefreshCw } from "lucide-react";
+import { Download, Search, Plus, Trash2, UserPlus, RefreshCw, Pencil, CalendarDays } from "lucide-react";
 import { toast } from "react-toastify";
 import axios from "axios";
 import { AdminAPI, ServiceAPI } from "../../services/api";
+import type { VehicleType } from "../../services/api";
 
 interface Customer {
   customer_id: number;
@@ -11,7 +12,8 @@ interface Customer {
   mobile: string | null;
   village: string | null;
   total_visits: number;
-  vehicles: { vehicle_id: number; car_name: string; car_number: string }[];
+  has_login?: boolean;
+  vehicles: { vehicle_id: number; vehicle_type: VehicleType; car_name: string; car_number: string }[];
 }
 
 interface HistoryItem {
@@ -21,6 +23,7 @@ interface HistoryItem {
   service_date?: string;
   services?: { service_id: number; service_name: string }[];
   car_name: string;
+  vehicle_type?: string;
   car_number: string;
   status: string;
   total_amount: string | null;
@@ -28,17 +31,26 @@ interface HistoryItem {
 }
 
 interface VehicleInput {
+  vehicle_id?: number;
+  vehicle_type: VehicleType;
   car_make: string;
   car_number: string;
 }
 
-const emptyVehicle = (): VehicleInput => ({ car_make: "", car_number: "" });
+const emptyVehicle = (): VehicleInput => ({ vehicle_type: "Car", car_make: "", car_number: "" });
+const istDate = (offset = 0) => {
+  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date(Date.now() + offset * 86400000));
+  const part = (type: string) => parts.find(p => p.type === type)?.value || "";
+  return `${part("year")}-${part("month")}-${part("day")}`;
+};
 const errorMessage = (error: unknown, fallback: string) =>
   axios.isAxiosError(error) ? error.response?.data?.message || fallback : fallback;
 
 export default function Customers() {
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [search, setSearch] = useState("");
+  const [selectedDate, setSelectedDate] = useState(() => istDate());
+  const [editTarget, setEditTarget] = useState<Customer | null>(null);
   const [history, setHistory] = useState<HistoryItem[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
@@ -63,7 +75,7 @@ export default function Customers() {
     setLoading(true);
     setLoadError(false);
     const timer = setTimeout(() => {
-      AdminAPI.getCustomers(search)
+      AdminAPI.getCustomers(search, selectedDate)
         .then(({ data }) => { if (active) setCustomers(data.data); })
         .catch(() => {
           if (active) {
@@ -74,7 +86,7 @@ export default function Customers() {
         .finally(() => { if (active) setLoading(false); });
     }, 300);
     return () => { active = false; clearTimeout(timer); };
-  }, [search, refresh]);
+  }, [search, refresh, selectedDate]);
 
   const loadServices = async () => {
     setServicesLoading(true);
@@ -89,6 +101,7 @@ export default function Customers() {
   };
 
   const openAdd = () => {
+    setEditTarget(null);
     setName("");
     setMobile("");
     setVillage("");
@@ -100,7 +113,14 @@ export default function Customers() {
     void loadServices();
   };
 
-  const updateVehicle = (index: number, field: keyof VehicleInput, value: string) => {
+  const openEdit = (customer: Customer) => {
+    setEditTarget(customer);
+    setName(customer.name || ""); setMobile(customer.mobile || ""); setVillage(customer.village || "");
+    setVehicles(customer.vehicles.map(v => ({ vehicle_id: v.vehicle_id, vehicle_type: v.vehicle_type || "Car", car_make: v.car_name || "", car_number: v.car_number || "" })));
+    setServiceDate(""); setAmount(""); setServiceIds([]); setShowAdd(true);
+  };
+
+  const updateVehicle = (index: number, field: "car_make" | "car_number", value: string) => {
     setVehicles(previous => previous.map((vehicle, i) => i === index ? { ...vehicle, [field]: value } : vehicle));
   };
 
@@ -126,8 +146,10 @@ export default function Customers() {
       }
     }
     const selectedVehicles = vehicles
-      .filter(vehicle => vehicle.car_make.trim() || vehicle.car_number.trim())
+      .filter(vehicle => vehicle.vehicle_id !== undefined || vehicle.car_make.trim() || vehicle.car_number.trim())
       .map(vehicle => ({
+        vehicle_id: vehicle.vehicle_id,
+        vehicle_type: vehicle.vehicle_type,
         car_make: vehicle.car_make.trim(),
         car_number: vehicle.car_number.replace(/\s+/g, "").toUpperCase(),
       }));
@@ -138,15 +160,18 @@ export default function Customers() {
     }
     setSaving(true);
     try {
-      const { data } = await AdminAPI.addCustomer({
+      const details = {
         name: name.trim(), mobile: mobile.trim(), village: village.trim(), vehicles: selectedVehicles,
-        service_date: serviceDate || null, service_ids: serviceIds, amount: amount.trim() || null,
-      });
+      };
+      const { data } = editTarget ? await AdminAPI.updateCustomer(editTarget.customer_id, details) : await AdminAPI.addCustomer({ ...details,
+        service_date: serviceDate || null, service_ids: serviceIds, amount: amount.trim() || null });
       toast.success(data.message);
       setShowAdd(false);
+      setEditTarget(null);
+      if (!editTarget) setSelectedDate(istDate());
       setSearch("");
       setRefresh(value => value + 1);
-    } catch (error) { toast.error(errorMessage(error, "Unable to add customer")); }
+    } catch (error) { toast.error(errorMessage(error, "Unable to save customer")); }
     finally { setSaving(false); }
   };
 
@@ -165,11 +190,11 @@ export default function Customers() {
 
   const download = async () => {
     try {
-      const { data } = await AdminAPI.exportCustomers(search);
+      const { data } = await AdminAPI.exportCustomers(search, selectedDate);
       const url = URL.createObjectURL(data);
       const link = document.createElement("a");
       link.href = url;
-      link.download = "Karthikeya_Customers.xlsx";
+      link.download = `Karthikeya_Customers_${selectedDate || "All"}.xlsx`;
       document.body.appendChild(link);
       link.click();
       link.remove();
@@ -199,19 +224,28 @@ export default function Customers() {
         <button className="secondary-btn flex items-center gap-2" onClick={download}><Download size={18} /> Export Excel</button>
         <button className="secondary-btn flex items-center gap-2" disabled={loading} onClick={() => setRefresh(value => value + 1)}><RefreshCw size={18} /> Refresh</button>
       </div>
+      <div className="card mb-5 flex flex-wrap gap-3 items-center">
+        <CalendarDays className="text-sky-600" size={20}/><label htmlFor="customer-filter-date" className="font-semibold">Customer activity date (IST)</label>
+        <input id="customer-filter-date" type="date" min="1900-01-01" max="9998-12-31" className="form-input w-auto" value={selectedDate} onChange={e => setSelectedDate(e.target.value)}/>
+        <button className="secondary-btn" onClick={() => setSelectedDate(istDate())}>Today</button>
+        <button className="secondary-btn" onClick={() => setSelectedDate(istDate(-1))}>Yesterday</button>
+        <button className="secondary-btn" onClick={() => setSelectedDate("")}>All Customers</button>
+        <span className="text-sm text-slate-500">{selectedDate ? selectedDate.split("-").reverse().join("/") : "All dates"} · {!loading && `${customers.length} customers`}</span>
+      </div>
       <div className="card overflow-x-auto">
         {loading ? <p className="py-5 text-slate-500">Loading customers...</p> : loadError ? <p className="py-5 text-red-600">Unable to load customers. Please refresh.</p> :
           <table className="data-table">
-            <thead><tr><th>Customer</th><th>Mobile</th><th>Village</th><th>Vehicles</th><th>Visits</th><th>Action</th></tr></thead>
+            <thead><tr><th>Customer</th><th>Mobile</th><th>Village</th><th>Vehicles</th><th>Total Visits</th><th>Action</th></tr></thead>
             <tbody>{customers.map(customer => (
               <tr key={customer.customer_id}>
                 <td className="font-semibold">{customer.name ?? ""}</td>
                 <td>{customer.mobile ?? ""}</td>
                 <td>{customer.village ?? ""}</td>
-                <td>{customer.vehicles.map(vehicle => <div key={vehicle.vehicle_id} className="mb-2"><p className="font-medium">{vehicle.car_number}</p><p className="text-xs text-slate-500">{vehicle.car_name}</p></div>)}{!customer.vehicles.length && "—"}</td>
+                <td>{customer.vehicles.map(vehicle => <div key={vehicle.vehicle_id} className="mb-2"><p className="font-medium">{vehicle.car_number}</p><p className="text-xs text-slate-500">{vehicle.vehicle_type || "Car"} · {vehicle.car_name}</p></div>)}{!customer.vehicles.length && "—"}</td>
                 <td>{customer.total_visits}</td>
                 <td><div className="flex items-center gap-4">
                   <button className="text-sky-600 font-semibold whitespace-nowrap" onClick={() => viewHistory(customer.customer_id)}>View History</button>
+                  <button className="text-sky-700 font-semibold flex items-center gap-1" onClick={() => openEdit(customer)}><Pencil size={16}/> Edit</button>
                   <button className="text-red-600 hover:text-red-800 flex items-center gap-1" onClick={() => setDeleteTarget(customer)}><Trash2 size={17} /> Delete</button>
                 </div></td>
               </tr>
@@ -222,28 +256,29 @@ export default function Customers() {
       </div>
 
       {showAdd && <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
-        <div role="dialog" aria-modal="true" aria-label="Add customer" className="bg-white rounded-2xl p-6 w-full max-w-2xl max-h-[90vh] overflow-auto">
-          <h2 className="text-xl font-bold flex items-center gap-2"><UserPlus className="text-sky-600" /> Add Customer</h2>
-          <p className="text-slate-500 text-sm mt-2 mb-6">Enter existing customer information.</p>
+        <div role="dialog" aria-modal="true" aria-label={editTarget ? "Edit customer" : "Add customer"} className="bg-white rounded-2xl p-6 w-full max-w-2xl max-h-[90vh] overflow-auto">
+          <h2 className="text-xl font-bold flex items-center gap-2"><UserPlus className="text-sky-600" /> {editTarget ? "Edit Customer" : "Add Customer"}</h2>
+          <p className="text-slate-500 text-sm mt-2 mb-6">{editTarget ? "Update customer and vehicle details. Service and payment records remain saved." : "Enter existing customer information."}</p>
           <form onSubmit={saveCustomer} className="space-y-5">
             <div className="grid sm:grid-cols-2 gap-4">
               <div><label htmlFor="manual-name" className="field-label">Customer Name (Optional)</label><input id="manual-name" className="form-input" placeholder="Enter customer name" value={name} maxLength={100} onChange={e => setName(e.target.value)} disabled={saving} /></div>
-              <div><label htmlFor="manual-mobile" className="field-label">Mobile Number (Optional)</label><input id="manual-mobile" className="form-input" type="tel" inputMode="numeric" placeholder="Enter mobile number" value={mobile} maxLength={10} pattern="[6-9][0-9]{9}" onChange={e => setMobile(e.target.value.replace(/\D/g, ""))} disabled={saving} /></div>
+              <div><label htmlFor="manual-mobile" className="field-label">Mobile Number (Optional)</label><input id="manual-mobile" className="form-input" type="tel" inputMode="numeric" placeholder="Enter mobile number" value={mobile} maxLength={10} pattern="[6-9][0-9]{9}" onChange={e => setMobile(e.target.value.replace(/\D/g, ""))} disabled={saving || !!editTarget?.has_login} />{editTarget?.has_login && <p className="text-xs text-slate-500 mt-1">Linked to login; not editable here.</p>}</div>
             </div>
             <div><label htmlFor="manual-village" className="field-label">Village / City (Optional)</label><input id="manual-village" className="form-input" placeholder="Enter village or city" value={village} maxLength={150} onChange={e => setVillage(e.target.value)} disabled={saving} /></div>
             <div className="border-t border-slate-200 pt-5">
               <div className="flex justify-between items-center gap-3 mb-4"><h3 className="font-bold">Vehicle Details (Optional)</h3><button type="button" className="text-sky-600 font-semibold flex items-center gap-2" disabled={saving || vehicles.length >= 20} onClick={addVehicle}><Plus size={18} /> Add Vehicle</button></div>
               <div className="space-y-4">{vehicles.map((vehicle, index) => (
                 <div key={index} className="border border-slate-200 rounded-xl p-4">
-                  <div className="flex justify-between items-center mb-4"><h4 className="font-semibold">Vehicle {index + 1}</h4><button type="button" aria-label="Remove vehicle" className="text-red-600" disabled={saving} onClick={() => removeVehicle(index)}><Trash2 size={18} /></button></div>
+                  <div className="flex justify-between items-center mb-4"><h4 className="font-semibold">Vehicle {index + 1}</h4>{vehicle.vehicle_id === undefined && <button type="button" aria-label="Remove vehicle" className="text-red-600" disabled={saving} onClick={() => removeVehicle(index)}><Trash2 size={18} /></button>}</div>
                   <div className="grid sm:grid-cols-2 gap-4">
-                    <div><label className="field-label" htmlFor={`make-${index}`}>Car Make</label><input id={`make-${index}`} className="form-input" placeholder="Honda, Hyundai, Toyota" value={vehicle.car_make} maxLength={100} disabled={saving} onChange={e => updateVehicle(index, "car_make", e.target.value)} /></div>
-                    <div><label className="field-label" htmlFor={`number-${index}`}>Car Number</label><input id={`number-${index}`} className="form-input uppercase" placeholder="AP39AB1234" value={vehicle.car_number} maxLength={20} disabled={saving} onChange={e => updateVehicle(index, "car_number", e.target.value.toUpperCase())} /></div>
+                    <div className="sm:col-span-2"><label className="field-label" htmlFor={`type-${index}`}>Vehicle Type</label><select id={`type-${index}`} className="form-input" value={vehicle.vehicle_type} disabled={saving} onChange={e => { const type = e.target.value as VehicleType; setVehicles(prev => prev.map((v, i) => i === index ? {...v, vehicle_type: type} : v)); }}><option value="Car">Car</option><option value="Bike">Bike</option></select></div>
+                    <div><label className="field-label" htmlFor={`make-${index}`}>{vehicle.vehicle_type} Make / Model</label><input id={`make-${index}`} className="form-input" placeholder={vehicle.vehicle_type === "Bike" ? "Activa, Pulsar" : "Honda, Hyundai, Toyota"} value={vehicle.car_make} maxLength={100} disabled={saving} onChange={e => updateVehicle(index, "car_make", e.target.value)} /></div>
+                    <div><label className="field-label" htmlFor={`number-${index}`}>{vehicle.vehicle_type} Number</label><input id={`number-${index}`} className="form-input uppercase" placeholder="AP39AB1234" value={vehicle.car_number} maxLength={20} disabled={saving} onChange={e => updateVehicle(index, "car_number", e.target.value.toUpperCase())} /></div>
                   </div>
                 </div>
               ))}</div>
             </div>
-            <div className="border-t border-slate-200 pt-5 space-y-4">
+            {!editTarget && <div className="border-t border-slate-200 pt-5 space-y-4">
               <h3 className="font-bold">Service History (Optional)</h3>
               <div className="grid sm:grid-cols-2 gap-4">
                 <div><label htmlFor="manual-date" className="field-label">Service Date</label><input id="manual-date" className="form-input" type="text" inputMode="numeric" placeholder="DD/MM/YYYY" maxLength={10} value={serviceDate} disabled={saving} onChange={e => { const d = e.target.value.replace(/\D/g, "").slice(0, 8); setServiceDate([d.slice(0, 2), d.slice(2, 4), d.slice(4)].filter(Boolean).join("/")); }} /><p className="text-xs text-slate-500 mt-1">Defaults to today for a service entry.</p></div>
@@ -253,8 +288,8 @@ export default function Customers() {
                 {servicesLoading ? <p>Loading services...</p> : serviceError ? <button type="button" className="secondary-btn" onClick={loadServices}>Retry loading services</button> : <div className="grid sm:grid-cols-2 gap-2 max-h-48 overflow-auto">{services.map(service => <label key={service.id} className="flex items-center gap-2 border border-slate-200 rounded-lg p-3 cursor-pointer"><input type="checkbox" checked={serviceIds.includes(service.id)} disabled={saving} onChange={() => setServiceIds(previous => previous.includes(service.id) ? previous.filter(id => id !== service.id) : [...previous, service.id])}/>{service.service_name}</label>)}</div>}
                 {!servicesLoading && !serviceError && !services.length && <p className="text-sm text-slate-500">No services available.</p>}
               </div>
-            </div>
-            <div className="bg-sky-50 border border-sky-200 rounded-xl p-4 text-sm text-sky-800">All fields are optional. Any received amount is recorded as manual revenue without creating a login account or online payment request.</div>
+            </div>}
+            {!editTarget && <div className="bg-sky-50 border border-sky-200 rounded-xl p-4 text-sm text-sky-800">All fields are optional. Any received amount is recorded as manual revenue without creating a login account or online payment request.</div>}
             <div className="flex gap-3"><button type="submit" disabled={saving} className="primary-btn">{saving ? "Saving..." : "Save Customer"}</button><button type="button" className="secondary-btn" disabled={saving} onClick={() => setShowAdd(false)}>Cancel</button></div>
           </form>
         </div>
@@ -273,7 +308,7 @@ export default function Customers() {
       {history !== null && <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
         <div role="dialog" aria-modal="true" aria-label="Service history" className="bg-white rounded-2xl p-6 w-full max-w-xl max-h-[85vh] overflow-auto">
           <h2 className="text-xl font-bold mb-5">Service History</h2>
-          {history.map(item => <div key={item.source === "Manual" ? `manual-${item.manual_visit_id}` : `request-${item.request_id}`} className="border-b border-slate-200 py-4"><p className="font-bold">{item.car_name}</p><p>{item.car_number}</p>{item.source === "Manual" && <p className="text-xs font-semibold text-sky-700">Manual service entry</p>}<p>Status: {item.status}</p>{!!item.services?.length && <p>Services: {item.services.map(s => s.service_name).join(", ")}</p>}<p>Amount: {item.total_amount !== null ? `₹${item.total_amount}` : item.source === "Manual" ? "Not recorded" : "Pending"}</p><p className="text-sm text-slate-500">{item.service_date ? item.service_date.split("-").reverse().join("/") : new Date(item.created_at).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" })}</p></div>)}
+          {history.map(item => <div key={item.source === "Manual" ? `manual-${item.manual_visit_id}` : `request-${item.request_id}`} className="border-b border-slate-200 py-4"><p className="font-bold">{item.vehicle_type ? `${item.vehicle_type} · ` : ""}{item.car_name}</p><p>{item.car_number}</p>{item.source === "Manual" && <p className="text-xs font-semibold text-sky-700">Manual service entry</p>}<p>Status: {item.status}</p>{!!item.services?.length && <p>Services: {item.services.map(s => s.service_name).join(", ")}</p>}<p>Amount: {item.total_amount !== null ? `₹${item.total_amount}` : item.source === "Manual" ? "Not recorded" : "Pending"}</p><p className="text-sm text-slate-500">{item.service_date ? item.service_date.split("-").reverse().join("/") : new Date(item.created_at).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" })}</p></div>)}
           {!history.length && <p>No previous service records.</p>}
           <button className="secondary-btn mt-5" onClick={() => setHistory(null)}>Close</button>
         </div>

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import {
   AdminAPI,
 } from "../../services/api";
@@ -13,6 +14,7 @@ import {
   Plus,
   Trash2,
   RefreshCw,
+  Pencil,
 } from "lucide-react";
 import { toast } from "react-toastify";
 import axios from "axios";
@@ -23,6 +25,7 @@ interface RequestData extends AppointmentDetails {
   village: string;
   car_name: string;
   car_make?: string;
+  vehicle_type?: "Car" | "Bike";
   booking_source?: string;
   booked_by_name?: string | null;
   car_number: string;
@@ -101,6 +104,9 @@ export default function Requests() {
   const [cancelTarget, setCancelTarget] = useState<RequestData | null>(null);
   const [cancelReason, setCancelReason] = useState("");
   const [cancelling, setCancelling] = useState(false);
+  const [vehicleTarget, setVehicleTarget] = useState<RequestData | null>(null);
+  const [correctedNumber, setCorrectedNumber] = useState("");
+  const [correcting, setCorrecting] = useState(false);
   const load = async () => {
     setLoading(true);
     setLoadError(false);
@@ -119,6 +125,19 @@ export default function Requests() {
   useEffect(() => {
     load();
   }, []);
+  const saveVehicleNumber = async () => {
+    if (!vehicleTarget || correcting) return;
+    const number = correctedNumber.replace(/\s+/g, "").toUpperCase();
+    if (!/^[A-Z0-9-]{1,20}$/.test(number)) { toast.error("Enter a valid vehicle number"); return; }
+    setCorrecting(true);
+    try {
+      const { data } = await AdminAPI.correctVehicleNumber(vehicleTarget.request_id, number);
+      toast.success(data.message);
+      setVehicleTarget(null);
+      await load();
+    } catch (error) { toast.error(axios.isAxiosError(error) ? error.response?.data?.message || "Unable to correct vehicle number" : "Unable to correct vehicle number"); }
+    finally { setCorrecting(false); }
+  };
   const cancel = async () => {
     if (!cancelTarget || cancelling) return;
     setCancelling(true);
@@ -389,14 +408,14 @@ export default function Requests() {
             Manage appointments and generate customer invoices.
           </p>
         </div>
-        <button
+        <div className="flex flex-wrap gap-2"><Link to="/admin/book" className="primary-btn flex items-center gap-2"><Plus size={18}/> Add Service Request</Link><button
           className="secondary-btn flex gap-2 items-center"
           onClick={load}
           disabled={loading}
         >
           <RefreshCw size={18} />
           Refresh
-        </button>
+        </button></div>
       </div>
       {/* Filters */}
       <div className="flex flex-wrap gap-2 mb-6">
@@ -445,11 +464,12 @@ export default function Requests() {
             <p className="text-slate-500">
               {[req.mobile, req.village].filter(Boolean).join(" · ")}
             </p>
-            <p className="text-xs font-semibold mt-2 text-sky-700">{req.booking_source === "Management" ? `Walk-in · Booked by ${req.booked_by_name || "Management"}` : "Customer booking"}</p>
+            <p className="text-xs font-semibold mt-2 text-sky-700">{req.booking_source === "Management" || req.booking_source === "Admin" ? `Walk-in · Booked by ${req.booked_by_name || req.booking_source}` : "Customer booking"}</p>
             <p className="font-semibold mt-4">
-              Car Make: {req.car_make || req.car_name}
+              {req.vehicle_type || "Car"} Make: {req.car_make || req.car_name}
             </p>
-            <p>{req.car_number}</p>
+            <p>{req.vehicle_type || "Car"} Number: {req.car_number}</p>
+            {req.status === "Pending" && <button type="button" className="text-sky-700 font-semibold text-sm inline-flex items-center gap-1 mt-2" disabled={loading || correcting} onClick={() => { setVehicleTarget(req); setCorrectedNumber(req.car_number || ""); }}><Pencil size={16}/> Edit Vehicle Number</button>}
             {/* Appointment Details */}
             <div className="bg-slate-50 p-4 rounded-xl mt-5 space-y-3">
               <div className="flex items-center gap-2">
@@ -581,6 +601,7 @@ export default function Requests() {
       {/* ======================================
           ALTERNATIVE SLOT MODAL
       ====================================== */}
+      {vehicleTarget && <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4"><div role="dialog" aria-modal="true" aria-label="Correct vehicle number" className="bg-white rounded-2xl p-6 w-full max-w-md"><h2 className="text-xl font-bold">Edit Vehicle Number</h2><p className="text-sm text-slate-500 mt-2">Correct the registration number for {vehicleTarget.car_make || vehicleTarget.car_name}. This updates the registered vehicle and its linked requests.</p><label htmlFor="corrected-vehicle-number" className="field-label mt-4">Vehicle Number</label><input id="corrected-vehicle-number" className="form-input uppercase" maxLength={20} value={correctedNumber} onChange={e => setCorrectedNumber(e.target.value.toUpperCase())} disabled={correcting}/><div className="flex gap-3 mt-5"><button type="button" className="primary-btn" disabled={correcting} onClick={saveVehicleNumber}>{correcting ? "Saving..." : "Save Correction"}</button><button type="button" className="secondary-btn" disabled={correcting} onClick={() => setVehicleTarget(null)}>Cancel</button></div></div></div>}
       {appointmentRequest && (
         <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl p-6 w-full max-w-xl max-h-[90vh] overflow-auto">

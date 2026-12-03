@@ -2,6 +2,8 @@ from flask import Flask, jsonify
 from flask_cors import CORS
 from sqlalchemy import text
 
+from app.routes.gallery_routes import gallery_bp
+
 from app import models
 from app.config import Config
 from app.extensions import db, migrate, jwt
@@ -98,6 +100,7 @@ def create_app():
             "success": True,
             "message": "Karthikeya Speed Car Wash API is running"
         })
+    app.register_blueprint(gallery_bp, url_prefix="/api/gallery")
 
     @app.route("/api/db-test", methods=["GET"])
     def db_test():

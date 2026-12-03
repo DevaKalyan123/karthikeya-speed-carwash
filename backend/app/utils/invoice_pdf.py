@@ -54,13 +54,13 @@ def generate_invoice_pdf(invoice):
     details = [
         [field("Invoice No.", invoice.invoice_number), field("Date", invoice.created_at.astimezone(IST).strftime("%d/%m/%Y"))],
         [field("Customer Name", req.contact_name), field("Mobile Number", req.contact_mobile)],
-        [field("Village", req.customer.village), field("Car Make", req.car_make)],
-        [field("Car Number", req.vehicle.car_number), field("Payment Status", invoice.payment_status)],
+        [field("Village", req.customer.village), field(f"{req.vehicle.vehicle_type} Make", req.car_make)],
+        [field(f"{req.vehicle.vehicle_type} Number", req.vehicle.car_number), field("Payment Status", invoice.payment_status)],
         [field("Appointment Date", req.appointment_date.strftime("%d/%m/%Y") if req.appointment_date else ""),
          field("Appointment Time", time_value.strftime("%I:%M %p") if time_value else "")],
     ]
     if payment:
-        details.append([field("Payment Method", payment.payment_method), field("Payment Date", payment.paid_at.astimezone(IST).strftime("%d/%m/%Y") if payment.paid_at else "")])
+        details.append([field("Payment Method", "PP" if payment.payment_method == "UPI" else payment.payment_method), field("Payment Date", payment.paid_at.astimezone(IST).strftime("%d/%m/%Y") if payment.paid_at else "")])
         if payment.transaction_id:
             details.append([field("Transaction ID", payment.transaction_id), ""])
     elif invoice.payment_status == "Paid" and invoice.total_amount == 0:

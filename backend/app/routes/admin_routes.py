@@ -27,7 +27,6 @@ from app.models.service import Service
 from app.utils.appointment_utils import (
     validate_slot,
     lock_appointment_date,
-    is_slot_available,
     serialize_appointment,
     cancel_request
 )
@@ -90,6 +89,7 @@ def serialize_request(req):
 
         "village": req.customer.village,
 
+        "vehicle_type": req.vehicle.vehicle_type,
         "car_name": req.car_make,
         "car_make": req.car_make,
 
@@ -126,10 +126,16 @@ def serialize_request(req):
             for item in req.items
         ],
 
-        # Invoice Details
-        "invoice_id": (
-            invoice.id if invoice else None
-        ),
+       # Invoice Details
+"invoice_created_at": (
+    invoice.created_at.isoformat()
+    if invoice and invoice.created_at
+    else None
+),
+
+"invoice_id": (
+    invoice.id if invoice else None
+),
 
         "invoice_number": (
             invoice.invoice_number
@@ -229,6 +235,34 @@ def get_all_requests():
         ]
 
     }), 200
+
+
+@admin_bp.route("/requests/<int:request_id>/vehicle-number", methods=["PUT"])
+@admin_required
+def correct_request_vehicle_number(request_id):
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict) or not isinstance(data.get("car_number"), str):
+        return jsonify({"success": False, "message": "Enter a vehicle number"}), 400
+    number = re.sub(r"\s+", "", data["car_number"]).upper()
+    if not number or len(number) > 20 or not re.fullmatch(r"[A-Z0-9-]+", number):
+        return jsonify({"success": False, "message": "Invalid vehicle number"}), 400
+    try:
+        req = ServiceRequest.query.filter_by(id=request_id).with_for_update().first()
+        if not req:
+            return jsonify({"success": False, "message": "Request not found"}), 404
+        if req.status != "Pending" or req.invoice is not None:
+            return jsonify({"success": False, "message": "Only pending unbilled requests can be corrected here"}), 409
+        vehicle = Vehicle.query.filter_by(id=req.vehicle_id, customer_id=req.customer_id).with_for_update().first()
+        if not vehicle:
+            return jsonify({"success": False, "message": "Vehicle not found"}), 404
+        if Vehicle.query.filter(Vehicle.id != vehicle.id, db.func.upper(Vehicle.car_number) == number).first():
+            return jsonify({"success": False, "message": "Vehicle number already exists. Contact administrator to reconcile the records."}), 409
+        vehicle.car_number = number
+        db.session.commit()
+        return jsonify({"success": True, "message": "Vehicle number corrected successfully", "data": serialize_request(req)}), 200
+    except IntegrityError:
+        db.session.rollback()
+        return jsonify({"success": False, "message": "Vehicle number already exists"}), 409
 
 
 @admin_bp.route("/invoices", methods=["GET"])
@@ -398,7 +432,7 @@ def accept_appointment(request_id):
 
     try:
 
-        # Prevent Concurrent Conflicting Bookings
+        # Serialize appointment updates for this date without limiting bookings.
         lock_appointment_date(
             req.appointment_date
         )
@@ -411,28 +445,7 @@ def accept_appointment(request_id):
             allow_past=True
         )
 
-        # Check Time Slot Availability
-        if not is_slot_available(
-
-            req.appointment_date,
-
-            req.preferred_start_time,
-
-            req.preferred_end_time,
-
-            req.id
-        ):
-
-            db.session.rollback()
-
-            return jsonify({
-                "success": False,
-                "message": (
-                    "Time slot already booked. "
-                    "Suggest alternative slots."
-                )
-            }), 409
-
+        # Multiple requests may be confirmed for the same or overlapping time.
         # Confirm Appointment
         req.confirmed_start_time = (
             req.preferred_start_time
@@ -581,22 +594,7 @@ def suggest_slots(request_id):
 
             seen.add(slot_key)
 
-            # Already Booked Slots Validation
-            if not is_slot_available(
-
-                date_value,
-
-                start_time,
-
-                end_time,
-
-                req.id
-            ):
-
-                raise ValueError(
-                    "One of the suggested slots is already booked"
-                )
-
+            # Suggested slots may overlap other customers' appointments.
             validated_slots.append(
                 (
                     date_value,
@@ -1016,11 +1014,35 @@ def update_management_staff(staff_id):
 # CUSTOMER SEARCH
 # ==========================================
 
-def customer_search_query(search):
+CUSTOMER_IST = timezone(timedelta(hours=5, minutes=30))
+
+
+def customer_filter_date():
+    value = request.args.get("date", "").strip()
+    if not value:
+        return None
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
+        raise ValueError("Invalid filter date")
+    selected = datetime.strptime(value, "%Y-%m-%d").date()
+    if selected.year < 1900 or selected.year >= 9999:
+        raise ValueError("Invalid filter date")
+    return selected
+
+
+def customer_search_query(search, selected_date=None):
 
     query = Customer.query.filter(
         Customer.is_active.is_(True)
     )
+
+    if selected_date is not None:
+        start = datetime.combine(selected_date, datetime.min.time(), tzinfo=CUSTOMER_IST)
+        end = start + timedelta(days=1)
+        query = query.filter(or_(
+            (Customer.created_at >= start) & (Customer.created_at < end),
+            Customer.requests.any((ServiceRequest.created_at >= start) & (ServiceRequest.created_at < end)),
+            Customer.manual_visits.any(ManualVisit.service_date == selected_date),
+        ))
 
     if search:
 
@@ -1038,7 +1060,8 @@ def customer_search_query(search):
 
                 Vehicle.car_number.ilike(keyword),
 
-                Vehicle.car_name.ilike(keyword)
+                Vehicle.car_name.ilike(keyword),
+                Vehicle.vehicle_type.ilike(keyword)
 
             )
 
@@ -1059,7 +1082,11 @@ def get_customers():
         "search", ""
     ).strip()
 
-    customers = customer_search_query(search).order_by(
+    try:
+        selected_date = customer_filter_date()
+    except (ValueError, OverflowError):
+        return jsonify({"success": False, "message": "Invalid filter date"}), 400
+    customers = customer_search_query(search, selected_date).order_by(
         Customer.id.desc()
     ).all()
 
@@ -1073,6 +1100,7 @@ def get_customers():
             {
 
                 "customer_id": customer.id,
+                "has_login": customer.user_id is not None,
 
                "name": customer.name or "",
                "mobile": customer.mobile or "",
@@ -1088,6 +1116,7 @@ def get_customers():
                     {
 
                         "vehicle_id": vehicle.id,
+                        "vehicle_type": vehicle.vehicle_type,
 
                         "car_name": vehicle.car_name or "",
 
@@ -1136,6 +1165,9 @@ def add_customer():
             return fail("Invalid vehicle details")
         make = str(item.get("car_make") or "").strip()
         number = re.sub(r"\s+", "", str(item.get("car_number") or "")).upper()
+        vehicle_type = item.get("vehicle_type", "Car")
+        if vehicle_type not in ("Car", "Bike"):
+            return fail("Select Car or Bike")
         if len(make) > 100 or len(number) > 20:
             return fail("Invalid vehicle details")
         if not make and not number:
@@ -1146,7 +1178,7 @@ def add_customer():
             if Vehicle.query.filter_by(car_number=number).first():
                 return fail(f"Car number {number} already exists", 409)
             car_numbers.add(number)
-        validated_vehicles.append({"car_make": make or None, "car_number": number or None})
+        validated_vehicles.append({"car_make": make or None, "car_number": number or None, "vehicle_type": vehicle_type})
 
     service_ids = data.get("service_ids", [])
     if not isinstance(service_ids, list) or any(type(s) is not int or s <= 0 for s in service_ids):
@@ -1187,7 +1219,7 @@ def add_customer():
         db.session.add(customer)
         db.session.flush()
         for item in validated_vehicles:
-            db.session.add(Vehicle(customer_id=customer.id, car_name=item["car_make"], car_number=item["car_number"]))
+            db.session.add(Vehicle(customer_id=customer.id, car_name=item["car_make"], car_number=item["car_number"], vehicle_type=item["vehicle_type"]))
 
         # A contact-only record is not a service visit.
         # Date defaults to today in IST only when an actual historical entry is saved.
@@ -1210,6 +1242,84 @@ def add_customer():
 # ==========================================
 # DELETE OR ARCHIVE CUSTOMER
 # ==========================================
+
+@admin_bp.route("/customers/<int:customer_id>", methods=["PUT"])
+@admin_required
+def update_customer(customer_id):
+    def fail(message, status=400):
+        db.session.rollback()
+        return jsonify({"success": False, "message": message}), status
+
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return fail("Invalid request body")
+    try:
+        customer = Customer.query.filter_by(id=customer_id, is_active=True).with_for_update().first()
+        if not customer:
+            return fail("Customer not found", 404)
+        values = {}
+        for key, limit in (("name", 100), ("mobile", 15), ("village", 150)):
+            value = data.get(key, getattr(customer, key))
+            if value is not None and not isinstance(value, str):
+                return fail("Invalid customer details")
+            value = (value or "").strip()
+            if len(value) > limit:
+                return fail("Invalid customer details")
+            values[key] = value or None
+        mobile = values["mobile"]
+        if mobile and not re.fullmatch(r"[6-9][0-9]{9}", mobile):
+            return fail("Enter valid mobile number")
+        if customer.user_id is not None and mobile != customer.mobile:
+            return fail("Registered mobile is linked to login. Use account management to change it.", 409)
+        if mobile and (Customer.query.filter(Customer.mobile == mobile, Customer.id != customer.id).first()
+                       or User.query.filter(User.mobile == mobile, User.id != (customer.user_id or -1)).first()):
+            return fail("Mobile number already registered", 409)
+        vehicles = data.get("vehicles", [])
+        if not isinstance(vehicles, list) or len(vehicles) > 20:
+            return fail("Invalid vehicle details")
+        seen_ids, seen_numbers = set(), set()
+        pending = []
+        for item in vehicles:
+            if not isinstance(item, dict):
+                return fail("Invalid vehicle details")
+            vid = item.get("vehicle_id")
+            vehicle = None
+            if vid is not None:
+                if type(vid) is not int or vid in seen_ids:
+                    return fail("Invalid or duplicate vehicle ID")
+                seen_ids.add(vid)
+                vehicle = Vehicle.query.filter_by(id=vid, customer_id=customer.id).with_for_update().first()
+                if not vehicle:
+                    return fail("Vehicle does not belong to customer", 404)
+            make = item.get("car_make", vehicle.car_name if vehicle else None)
+            number = item.get("car_number", vehicle.car_number if vehicle else None)
+            vehicle_type = item.get("vehicle_type", vehicle.vehicle_type if vehicle else "Car")
+            if any(v is not None and not isinstance(v, str) for v in (make, number)) or vehicle_type not in ("Car", "Bike"):
+                return fail("Invalid vehicle details")
+            make = (make or "").strip()
+            number = re.sub(r"\s+", "", number or "").upper()
+            if len(make) > 100 or len(number) > 20:
+                return fail("Invalid vehicle details")
+            if not make and not number:
+                if vehicle:
+                    return fail("Keep at least a name or number for existing vehicles")
+                continue
+            if number:
+                if number in seen_numbers or Vehicle.query.filter(Vehicle.car_number == number, Vehicle.id != (vid or -1)).first():
+                    return fail("Vehicle number already exists", 409)
+                seen_numbers.add(number)
+            pending.append((vehicle, make or None, number or None, vehicle_type))
+        for key, value in values.items():
+            setattr(customer, key, value)
+        for vehicle, make, number, vehicle_type in pending:
+            if vehicle is None:
+                vehicle = Vehicle(customer_id=customer.id)
+                db.session.add(vehicle)
+            vehicle.car_name, vehicle.car_number, vehicle.vehicle_type = make, number, vehicle_type
+        db.session.commit()
+        return jsonify({"success": True, "message": "Customer updated successfully"}), 200
+    except IntegrityError:
+        return fail("Customer or vehicle already exists", 409)
 
 @admin_bp.route(
     "/customers/<int:customer_id>",
@@ -1369,7 +1479,11 @@ def export_customers():
         "search", ""
     ).strip()
 
-    customers = customer_search_query(search).order_by(
+    try:
+        selected_date = customer_filter_date()
+    except (ValueError, OverflowError):
+        return jsonify({"success": False, "message": "Invalid filter date"}), 400
+    customers = customer_search_query(search, selected_date).order_by(
         Customer.id.asc()
     ).all()
 
@@ -1384,8 +1498,9 @@ def export_customers():
         "Customer Name",
         "Mobile Number",
         "Village",
-        "Car Name",
-        "Car Number",
+        "Vehicle Type",
+        "Vehicle Name",
+        "Vehicle Number",
         "Total Visits",
         "Registered Date"
     ])
@@ -1426,6 +1541,7 @@ def export_customers():
                 safe_text(customer.mobile),
 
                 safe_text(customer.village),
+                safe_text(vehicle.vehicle_type) if vehicle else "",
 
                 safe_text(vehicle.car_name)
                 if vehicle else "",
@@ -1461,6 +1577,8 @@ def export_customers():
     visits_sheet.append(["Customer ID", "Customer Name", "Mobile", "Service Date", "Services", "Vehicles", "Received Amount"])
     for customer in customers:
         for visit in sorted(customer.manual_visits, key=lambda row: (row.service_date, row.id)):
+            if selected_date is not None and visit.service_date != selected_date:
+                continue
             visits_sheet.append([
                 customer.id, safe_text(customer.name), safe_text(customer.mobile),
                 visit.service_date.strftime("%d/%m/%Y"),

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { NavLink, Outlet } from "react-router-dom";
-import { LayoutDashboard, ClipboardList, Users, Receipt, LogOut, Menu, X, Settings, Wrench, KeyRound, UserCog } from "lucide-react";
+import { LayoutDashboard, ClipboardList, Users, Receipt, LogOut, Menu, X, Settings, Wrench, KeyRound, UserCog, Camera } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import logo from "../assets/logo.png";
 
@@ -13,6 +13,7 @@ export default function AdminLayout() {
     { name: "Customers", to: "/admin/customers", icon: Users },
     { name: "Billing", to: "/admin/billing", icon: Receipt },
     { name: "Services", to: "/admin/services", icon: Wrench },
+    { name: "Before & After Gallery", to: "/admin/gallery", icon: Camera },
     { name: "Management Staff", to: "/admin/management-staff", icon: UserCog },
     { name: "Password Reset Requests", to: "/admin/password-reset-requests", icon: KeyRound },
     { name: "Settings", to: "/admin/settings", icon: Settings },

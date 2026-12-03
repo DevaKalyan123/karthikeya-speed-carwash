@@ -5,9 +5,10 @@ from app.models.customer import Customer
 from app.models.service_request import ServiceRequest
 
 
-def booking_actor():
+def booking_actor(allow_admin=False):
     user = db.session.get(User, int(get_jwt_identity()))
-    if not user or not user.is_active or user.role not in ("customer", "management"):
+    roles = ("customer", "management", "admin") if allow_admin else ("customer", "management")
+    if not user or not user.is_active or user.role not in roles:
         return None
     if user.role == "management" and get_jwt().get("staff_token_version") != user.staff_token_version:
         return None

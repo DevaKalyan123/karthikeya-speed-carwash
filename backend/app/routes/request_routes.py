@@ -14,7 +14,7 @@ from app.models.appointment_slot import AppointmentSlot
 from app.models.user import User
 from app.utils.booking_access import booking_actor, owned_requests
 from app.utils.appointment_utils import (
-    validate_slot, parse_optional_appointment, is_slot_available,
+    validate_slot, parse_optional_appointment,
     serialize_appointment, cancel_request, lock_appointment_date
 )
 
@@ -44,9 +44,9 @@ def can_hide_customer_request(req, now=None):
 @request_bp.route("/", methods=["POST"])
 @jwt_required()
 def create_request():
-    actor = booking_actor()
+    actor = booking_actor(allow_admin=True)
     if not actor:
-        return error("Customer or active management access only", 403)
+        return error("Customer, active management or admin access only", 403)
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
         return error("Invalid request body")
@@ -54,10 +54,13 @@ def create_request():
     mobile = str(data.get("mobile") or "").strip()
     village = str(data.get("village") or "").strip()
     car_make = str(data.get("car_make") or data.get("car_name") or "").strip()
-    car_number = str(data.get("car_number") or "").strip().upper().replace(" ", "")
+    car_number = re.sub(r"\s+", "", str(data.get("car_number") or "")).upper()
+    vehicle_type = data.get("vehicle_type", "Car")
+    if vehicle_type not in ("Car", "Bike"):
+        return error("Select Car or Bike")
     service_ids = data.get("service_ids", [])
     if not car_make or not car_number:
-        return error("Car make and car number are required")
+        return error("Vehicle make and vehicle number are required")
     if mobile and not re.fullmatch(r"[6-9][0-9]{9}", mobile):
         return error("Enter a valid mobile number")
     if len(name) > 100 or len(village) > 150 or len(car_make) > 100 or len(car_number) > 20:
@@ -74,7 +77,7 @@ def create_request():
         return error("Invalid appointment date or time")
     try:
         vehicle = Vehicle.query.filter_by(car_number=car_number).first()
-        if actor.role == "management":
+        if actor.role in ("management", "admin"):
             customer = None
             if mobile:
                 account = User.query.filter_by(mobile=mobile).first()
@@ -114,12 +117,15 @@ def create_request():
         if vehicle and vehicle.customer_id != customer.id:
             db.session.rollback()
             return error("Vehicle is registered to another customer", 409)
+        if vehicle and vehicle.vehicle_type != vehicle_type:
+            db.session.rollback()
+            return error("Vehicle type differs from the registered vehicle. Contact administrator.", 409)
         if not vehicle:
-            vehicle = Vehicle(customer_id=customer.id, car_name=car_make, car_number=car_number)
+            vehicle = Vehicle(customer_id=customer.id, car_name=car_make, car_number=car_number, vehicle_type=vehicle_type)
             db.session.add(vehicle)
             db.session.flush()
         req = ServiceRequest(customer_id=customer.id, vehicle_id=vehicle.id, created_by_user_id=actor.id,
-                             booking_source="Management" if actor.role == "management" else "Customer", booking_name=name,
+                             booking_source={"management": "Management", "admin": "Admin", "customer": "Customer"}[actor.role], booking_name=name,
                              booking_mobile=mobile, booking_car_make=car_make, status="Pending",
                              appointment_date=date, preferred_start_time=start, preferred_end_time=end,
                              appointment_status="Pending" if date is not None and start is not None and end is not None else None)
@@ -152,7 +158,7 @@ def my_requests():
         result.append({
             "request_id": req.id, "customer_name": req.contact_name or "", "mobile": req.contact_mobile or "",
             "village": req.customer.village or "", "car_name": req.car_make, "car_make": req.car_make,
-            "booking_source": req.booking_source,
+            "booking_source": req.booking_source, "vehicle_type": req.vehicle.vehicle_type,
             "car_number": req.vehicle.car_number, "status": "Bill Deleted" if bill_deleted else req.status, "created_at": req.created_at.isoformat(),
             "can_delete": actor.role == "customer" and can_hide_customer_request(req),
             **serialize_appointment(req),
@@ -221,9 +227,7 @@ def select_slot(request_id):
     except (ValueError, TypeError):
         db.session.rollback()
         return error("Selected time slot has expired")
-    if not is_slot_available(slot.appointment_date, slot.start_time, slot.end_time, req.id):
-        db.session.rollback()
-        return error("This slot has already been booked", 409)
+    # Other requests may use the same time; this slot belongs to this request.
     try:
         req.appointment_date = slot.appointment_date
         req.preferred_start_time = slot.start_time

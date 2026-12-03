@@ -5,6 +5,7 @@ import { toast } from "react-toastify";
 import { Car, CalendarDays, Clock, CheckCircle2, IndianRupee } from "lucide-react";
 import axios from "axios";
 import { ServiceAPI, RequestAPI } from "../../services/api";
+import type { VehicleType } from "../../services/api";
 import type { Service } from "../../types";
 import { useAuth } from "../../context/AuthContext";
 
@@ -30,13 +31,16 @@ export default function BookService() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const isManagement = user?.role === "management";
-  const base = isManagement ? "/management" : "/customer";
+  const isAdmin = user?.role === "admin";
+  const isStaff = isManagement || isAdmin;
+  const base = isAdmin ? "/admin" : isManagement ? "/management" : "/customer";
   const [services, setServices] = useState<Service[]>([]);
   const [selected, setSelected] = useState<number[]>([]);
   const [customerName, setCustomerName] = useState("");
   const [mobile, setMobile] = useState("");
   const [village, setVillage] = useState("");
   const [carMake, setCarMake] = useState("");
+  const [vehicleType, setVehicleType] = useState<VehicleType>("Car");
   const [carNumber, setCarNumber] = useState("");
   const [appointmentDate, setAppointmentDate] = useState("");
   const [startTime, setStartTime] = useState("");
@@ -63,14 +67,14 @@ export default function BookService() {
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (loading || servicesLoading || loadError) return;
-    if (!carMake.trim() || !carNumber.replace(/\s/g, "")) { toast.error("Car make and car number are required"); return; }
+    if (!carMake.trim() || !carNumber.replace(/\s/g, "")) { toast.error("Vehicle make and vehicle number are required"); return; }
     if (mobile.trim() && !/^[6-9][0-9]{9}$/.test(mobile.trim())) { toast.error("Enter a valid mobile number or leave it empty"); return; }
     const isoDate = appointmentDate ? toISODate(appointmentDate) : null;
     if (appointmentDate && !isoDate) { toast.error("Enter a valid date in DD/MM/YYYY format or leave it empty"); return; }
     if (!selected.length) { toast.error("Select at least one service"); return; }
     setLoading(true);
     try {
-      await RequestAPI.create({ customer_name: customerName.trim(), mobile: mobile.trim(), village: isManagement ? village.trim() : undefined, car_make: carMake.trim(), car_number: carNumber.replace(/\s/g, "").toUpperCase(), service_ids: selected, appointment_date: isoDate, preferred_start_time: startTime || null });
+      await RequestAPI.create({ customer_name: customerName.trim(), mobile: mobile.trim(), village: isStaff ? village.trim() : undefined, vehicle_type: vehicleType, car_make: carMake.trim(), car_number: carNumber.replace(/\s/g, "").toUpperCase(), service_ids: selected, appointment_date: isoDate, preferred_start_time: startTime || null });
       toast.success("Service request submitted successfully");
       navigate(`${base}/requests`);
     } catch (error) { toast.error(axios.isAxiosError(error) ? error.response?.data?.message || "Unable to submit request" : "Unable to submit request"); }
@@ -78,15 +82,16 @@ export default function BookService() {
   };
 
   return <div className="space-y-6">
-    <div><h1 className="page-title">{isManagement ? "Book Walk-in Customer Service" : "Book Car Wash Service"}</h1><p className="text-slate-500 mt-2">{isManagement ? "Enter the actual customer's details and services." : "Choose your services and optional appointment time."}</p></div>
+    <div><h1 className="page-title">{isStaff ? "Book Walk-in Customer Service" : "Book Car Wash Service"}</h1><p className="text-slate-500 mt-2">{isStaff ? "Enter the actual customer's details and services." : "Choose your services and optional appointment time."}</p>{isAdmin && <button type="button" className="secondary-btn mt-3" onClick={() => navigate("/admin/requests")}>Back to Requests</button>}</div>
     <form onSubmit={submit} className="card space-y-7">
       <div className="flex items-center gap-3"><div className="bg-sky-100 p-3 rounded-xl text-sky-600"><Car size={24}/></div><h2 className="text-xl font-bold">Vehicle Information</h2></div>
       <div className="grid md:grid-cols-2 gap-5">
         <div><label className="field-label" htmlFor="booking-name">Customer Name (Optional)</label><input id="booking-name" className="form-input" placeholder="Enter customer name" maxLength={100} value={customerName} onChange={e => setCustomerName(e.target.value)} autoComplete="off" disabled={loading}/></div>
         <div><label className="field-label" htmlFor="booking-mobile">Mobile Number (Optional)</label><input id="booking-mobile" className="form-input" type="tel" inputMode="numeric" placeholder="Enter mobile number" maxLength={10} pattern="[6-9][0-9]{9}" value={mobile} onChange={e => setMobile(e.target.value)} autoComplete="off" disabled={loading}/></div>
-        <div><label className="field-label" htmlFor="car-make">Car Make</label><input id="car-make" className="form-input" placeholder="E.g. Honda, Hyundai, Toyota" maxLength={100} value={carMake} onChange={e => setCarMake(e.target.value)} disabled={loading} required/></div>
-        <div><label className="field-label" htmlFor="car-number">Car Number</label><input id="car-number" className="form-input uppercase" placeholder="AP39AB1234" maxLength={20} value={carNumber} onChange={e => setCarNumber(e.target.value)} disabled={loading} required/></div>
-        {isManagement && <div className="md:col-span-2"><label className="field-label" htmlFor="booking-village">Village / City (Optional)</label><input id="booking-village" className="form-input" placeholder="Enter customer's village or city" value={village} maxLength={150} onChange={e => setVillage(e.target.value)} disabled={loading}/></div>}
+        <div className="md:col-span-2"><label className="field-label" htmlFor="vehicle-type">Vehicle Type</label><select id="vehicle-type" className="form-input" value={vehicleType} onChange={e => setVehicleType(e.target.value as VehicleType)} disabled={loading}><option value="Car">Car</option><option value="Bike">Bike</option></select></div>
+        <div><label className="field-label" htmlFor="car-make">{vehicleType === "Bike" ? "Bike Name / Model" : "Car Make / Model"}</label><input id="car-make" className="form-input" placeholder={vehicleType === "Bike" ? "E.g. Honda Activa, Pulsar" : "E.g. Honda, Hyundai, Toyota"} maxLength={100} value={carMake} onChange={e => setCarMake(e.target.value)} disabled={loading} required/></div>
+        <div><label className="field-label" htmlFor="car-number">{vehicleType} Number</label><input id="car-number" className="form-input uppercase" placeholder="AP39AB1234" maxLength={20} value={carNumber} onChange={e => setCarNumber(e.target.value)} disabled={loading} required/></div>
+        {isStaff && <div className="md:col-span-2"><label className="field-label" htmlFor="booking-village">Village / City (Optional)</label><input id="booking-village" className="form-input" placeholder="Enter customer's village or city" value={village} maxLength={150} onChange={e => setVillage(e.target.value)} disabled={loading}/></div>}
       </div>
       <div className="border-t border-slate-200"/>
       <div className="flex items-center gap-3"><div className="bg-sky-100 text-sky-600 p-3 rounded-xl"><CalendarDays size={24}/></div><div><h2 className="text-xl font-bold">Appointment Schedule (Optional)</h2><p className="text-sm text-slate-500">Date and time are independently optional.</p></div></div>

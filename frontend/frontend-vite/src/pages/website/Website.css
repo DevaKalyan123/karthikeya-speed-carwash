@@ -76,7 +76,7 @@
 .ks-service-grid { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px; }
 .ks-service-card { display:flex; flex-direction:column; background:white;border-radius:19px;overflow:hidden;box-shadow:0 7px 26px #14273f0d;transition:box-shadow .3s,transform .3s; }
 .ks-service-card.ks-in-view:hover { transform:translateY(-6px);box-shadow:0 18px 35px #14273f22; }
-.ks-service-card img { width:100%;height:190px;object-fit:cover; }
+.ks-service-card img { display:block;width:100%;height:230px;object-fit:contain;object-position:center;background:#eef2f6; }
 .ks-service-body { padding:23px;display:flex;flex-direction:column;flex:1; }
 .ks-service-body h3 { font-size:1.2rem;font-weight:800; }
 .ks-service-body p { color:var(--muted);margin:10px 0 18px;flex:1; }
