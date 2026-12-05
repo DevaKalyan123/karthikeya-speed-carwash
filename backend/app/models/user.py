@@ -11,6 +11,7 @@ class User(db.Model):
     role = db.Column(db.String(20), nullable=False, default="customer")
     is_active = db.Column(db.Boolean, nullable=False, default=True, server_default=db.true())
     staff_token_version = db.Column(db.Integer, nullable=False, default=0, server_default="0")
+    staff_deleted_at = db.Column(db.DateTime(timezone=True), nullable=True)
     created_at = db.Column(db.DateTime(timezone=True), server_default=db.func.now())
 
     # Short-lived, single-use password reset challenge.

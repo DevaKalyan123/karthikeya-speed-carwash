@@ -126,16 +126,11 @@ def serialize_request(req):
             for item in req.items
         ],
 
-       # Invoice Details
-"invoice_created_at": (
-    invoice.created_at.isoformat()
-    if invoice and invoice.created_at
-    else None
-),
-
-"invoice_id": (
-    invoice.id if invoice else None
-),
+        # Invoice Details
+        "invoice_created_at": invoice.created_at.isoformat() if invoice and invoice.created_at else None,
+        "invoice_id": (
+            invoice.id if invoice else None
+        ),
 
         "invoice_number": (
             invoice.invoice_number
@@ -197,6 +192,8 @@ def get_all_requests():
     )
 
     query = ServiceRequest.query.filter(ServiceRequest.status != "Cancelled")
+    if request.args.get("request_list") == "1":
+        query = query.filter(ServiceRequest.admin_hidden_at.is_(None))
 
     if status:
 
@@ -235,6 +232,25 @@ def get_all_requests():
         ]
 
     }), 200
+
+
+@admin_bp.route("/requests/<int:request_id>", methods=["DELETE"])
+@admin_required
+def remove_admin_request(request_id):
+    try:
+        req = ServiceRequest.query.filter_by(id=request_id).with_for_update().first()
+        if not req:
+            return jsonify({"success": False, "message": "Request not found"}), 404
+        if req.admin_hidden_at is not None:
+            return jsonify({"success": True, "message": "Request already removed"}), 200
+        if req.status == "Pending" and req.invoice is None:
+            cancel_request(req, "Admin", "Removed from service requests by admin")
+        req.admin_hidden_at = datetime.now(timezone.utc)
+        db.session.commit()
+        return jsonify({"success": True, "message": "Request removed from list. Billing and history preserved."}), 200
+    except (ValueError, IntegrityError):
+        db.session.rollback()
+        return jsonify({"success": False, "message": "Unable to remove request"}), 409
 
 
 @admin_bp.route("/requests/<int:request_id>/vehicle-number", methods=["PUT"])
@@ -943,7 +959,7 @@ def serialize_staff(user):
 @admin_bp.route("/management-staff", methods=["GET"])
 @admin_required
 def get_management_staff():
-    staff = User.query.filter_by(role="management").order_by(User.id.desc()).all()
+    staff = User.query.filter_by(role="management", staff_deleted_at=None).order_by(User.id.desc()).all()
     return jsonify({"success": True, "data": [serialize_staff(user) for user in staff]}), 200
 
 
@@ -976,7 +992,7 @@ def create_management_staff():
 @admin_bp.route("/management-staff/<int:staff_id>", methods=["PUT"])
 @admin_required
 def update_management_staff(staff_id):
-    staff = User.query.filter_by(id=staff_id, role="management").with_for_update().first()
+    staff = User.query.filter_by(id=staff_id, role="management", staff_deleted_at=None).with_for_update().first()
     if not staff:
         return jsonify({"success": False, "message": "Management account not found"}), 404
     data = request.get_json(silent=True)
@@ -993,7 +1009,7 @@ def update_management_staff(staff_id):
     if password is not None and (not isinstance(password, str) or not 8 <= len(password) <= 128):
         return jsonify({"success": False, "message": "Password must contain 8 to 128 characters"}), 400
     mobile = mobile.strip()
-    if User.query.filter(User.mobile == mobile, User.id != staff.id).first() or Customer.query.filter_by(mobile=mobile).first():
+    if User.query.filter(User.mobile == mobile, User.id != staff.id).first() or (mobile != staff.mobile and Customer.query.filter_by(mobile=mobile).first()):
         return jsonify({"success": False, "message": "Mobile number already exists"}), 409
     try:
         if active != staff.is_active or mobile != staff.mobile or password is not None:
@@ -1008,6 +1024,25 @@ def update_management_staff(staff_id):
     except IntegrityError:
         db.session.rollback()
         return jsonify({"success": False, "message": "Unable to update management account"}), 409
+
+
+@admin_bp.route("/management-staff/<int:staff_id>", methods=["DELETE"])
+@admin_required
+def delete_management_staff(staff_id):
+    try:
+        staff = User.query.filter_by(id=staff_id, role="management").with_for_update().first()
+        if not staff:
+            return jsonify({"success": False, "message": "Management account not found"}), 404
+        if staff.staff_deleted_at is not None:
+            return jsonify({"success": True, "message": "Staff account already removed"}), 200
+        staff.is_active = False
+        staff.staff_token_version += 1
+        staff.staff_deleted_at = datetime.now(timezone.utc)
+        db.session.commit()
+        return jsonify({"success": True, "message": "Staff removed. Booking history preserved."}), 200
+    except IntegrityError:
+        db.session.rollback()
+        return jsonify({"success": False, "message": "Unable to remove staff"}), 409
 
 
 # ==========================================
@@ -1151,8 +1186,6 @@ def add_customer():
         return fail("Invalid customer details")
     if mobile and not re.fullmatch(r"[6-9][0-9]{9}", mobile):
         return fail("Enter valid mobile number")
-    if mobile and (Customer.query.filter_by(mobile=mobile).first() or User.query.filter_by(mobile=mobile).first()):
-        return fail("Mobile number already registered", 409)
 
     vehicles = data.get("vehicles", [])
     if not isinstance(vehicles, list) or len(vehicles) > 20:
@@ -1271,9 +1304,6 @@ def update_customer(customer_id):
             return fail("Enter valid mobile number")
         if customer.user_id is not None and mobile != customer.mobile:
             return fail("Registered mobile is linked to login. Use account management to change it.", 409)
-        if mobile and (Customer.query.filter(Customer.mobile == mobile, Customer.id != customer.id).first()
-                       or User.query.filter(User.mobile == mobile, User.id != (customer.user_id or -1)).first()):
-            return fail("Mobile number already registered", 409)
         vehicles = data.get("vehicles", [])
         if not isinstance(vehicles, list) or len(vehicles) > 20:
             return fail("Invalid vehicle details")

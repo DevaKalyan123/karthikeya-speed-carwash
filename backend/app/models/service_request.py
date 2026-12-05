@@ -26,6 +26,7 @@ class ServiceRequest(db.Model):
     created_at = db.Column(db.DateTime(timezone=True), server_default=db.func.now())
     # Visibility for the owning customer only; do not remove service history.
     customer_hidden_at = db.Column(db.DateTime(timezone=True), nullable=True)
+    admin_hidden_at = db.Column(db.DateTime(timezone=True), nullable=True)
 
     customer = db.relationship("Customer", back_populates="requests")
     created_by_user = db.relationship("User", foreign_keys=[created_by_user_id])

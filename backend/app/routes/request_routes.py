@@ -11,7 +11,6 @@ from app.models.service import Service
 from app.models.service_request import ServiceRequest
 from app.models.request_item import RequestItem
 from app.models.appointment_slot import AppointmentSlot
-from app.models.user import User
 from app.utils.booking_access import booking_actor, owned_requests
 from app.utils.appointment_utils import (
     validate_slot, parse_optional_appointment,
@@ -78,14 +77,15 @@ def create_request():
     try:
         vehicle = Vehicle.query.filter_by(car_number=car_number).first()
         if actor.role in ("management", "admin"):
+            # A phone number is a shared contact, never a customer identifier.
             customer = None
-            if mobile:
-                account = User.query.filter_by(mobile=mobile).first()
-                if account and account.role != "customer":
-                    return error("Enter the actual customer's mobile number", 409)
-                customer = Customer.query.filter_by(mobile=mobile).with_for_update().first()
-                if account and not customer:
-                    return error("Customer account requires administrator review", 409)
+            selected_id = data.get("customer_id")
+            if selected_id is not None:
+                if type(selected_id) is not int or selected_id <= 0:
+                    return error("Invalid customer ID")
+                customer = Customer.query.filter_by(id=selected_id).with_for_update().first()
+                if not customer:
+                    return error("Customer not found", 404)
             if vehicle:
                 vehicle_customer = Customer.query.filter_by(id=vehicle.customer_id).with_for_update().first()
                 if not vehicle_customer:
@@ -95,6 +95,8 @@ def create_request():
                 if mobile and vehicle_customer.mobile and vehicle_customer.mobile != mobile:
                     return error("Vehicle belongs to another customer", 409)
                 customer = vehicle_customer
+            if customer and mobile and customer.mobile and customer.mobile != mobile:
+                return error("Mobile number differs from the selected customer. Correct the customer details first.", 409)
             if not customer:
                 customer = Customer(user_id=None, name=name or None, mobile=mobile or None, village=village or None, is_active=True)
                 db.session.add(customer)

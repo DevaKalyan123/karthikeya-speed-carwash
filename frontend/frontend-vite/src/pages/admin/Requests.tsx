@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { toast } from "react-toastify";
 import axios from "axios";
+import { AdminRequestListAPI } from "../../services/adminRequestListAPI";
 interface RequestData extends AppointmentDetails {
   request_id: number;
   customer_name: string;
@@ -30,6 +31,8 @@ interface RequestData extends AppointmentDetails {
   booked_by_name?: string | null;
   car_number: string;
   status: string;
+  created_at: string;
+  invoice_number?: string | null;
   services: {
     service_id: number;
     service_name: string;
@@ -53,6 +56,11 @@ const getToday = () =>
   new Intl.DateTimeFormat("sv-SE", {
     timeZone: "Asia/Kolkata",
   }).format(new Date());
+const requestDay = (value: string) => {
+  if (!value) return "";
+  const date = new Date(/(?:Z|[+-]\d{2}:?\d{2})$/i.test(value) ? value : `${value}Z`);
+  return Number.isFinite(date.getTime()) ? new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Kolkata" }).format(date) : "";
+};
 const formatDate = (value: string | null) => {
   if (!value) return "Not scheduled";
   const [year, month, day] = value.split("-");
@@ -101,6 +109,9 @@ export default function Requests() {
   const [confirmingId, setConfirmingId] =
     useState<number | null>(null);
   const [filter, setFilter] = useState("All");
+  const [period, setPeriod] = useState<"today" | "month" | "all" | "date">("today");
+  const [selectedDate, setSelectedDate] = useState(getToday);
+  const [removingId, setRemovingId] = useState<number | null>(null);
   const [cancelTarget, setCancelTarget] = useState<RequestData | null>(null);
   const [cancelReason, setCancelReason] = useState("");
   const [cancelling, setCancelling] = useState(false);
@@ -111,9 +122,7 @@ export default function Requests() {
     setLoading(true);
     setLoadError(false);
     try {
-      const { data } = await AdminAPI.getRequests(
-        "Pending"
-      );
+      const { data } = await AdminRequestListAPI.getAll();
       setRequests((data.data as RequestData[]).filter(req => req.status !== "Cancelled" && req.appointment_status !== "Cancelled"));
     } catch {
       setLoadError(true);
@@ -125,6 +134,20 @@ export default function Requests() {
   useEffect(() => {
     load();
   }, []);
+  const removeRequest = async (req: RequestData) => {
+    if (removingId !== null || loading || loadError) return;
+    const message = req.status === "Pending" ? "Cancel this request and remove it from the list? Service history will be retained." : "Remove this request from the list? Existing invoices, payments and service history will be retained.";
+    if (!window.confirm(`${req.customer_name} · ${req.car_number}\n${message}`)) return;
+    setRemovingId(req.request_id);
+    try {
+      const { data } = await AdminRequestListAPI.remove(req.request_id);
+      setRequests(previous => previous.filter(item => item.request_id !== req.request_id));
+      toast.success(data.message);
+      await load();
+    } catch (error) {
+      toast.error(axios.isAxiosError(error) ? error.response?.data?.message || "Unable to remove request" : "Unable to remove request");
+    } finally { setRemovingId(null); }
+  };
   const saveVehicleNumber = async () => {
     if (!vehicleTarget || correcting) return;
     const number = correctedNumber.replace(/\s+/g, "").toUpperCase();
@@ -391,11 +414,12 @@ export default function Requests() {
       setSaving(false);
     }
   };
-  const filteredRequests = requests.filter(
-    (req) =>
-      filter === "All" ||
-      req.appointment_status === filter
-  );
+  const today = getToday();
+  const month = today.slice(0, 7);
+  const todayRequests = requests.filter(req => requestDay(req.created_at) === today);
+  const monthRequests = requests.filter(req => requestDay(req.created_at).slice(0, 7) === month);
+  const periodRequests = period === "today" ? todayRequests : period === "month" ? monthRequests : period === "date" ? requests.filter(req => requestDay(req.created_at) === selectedDate) : requests;
+  const filteredRequests = periodRequests.filter(req => filter === "All" || (filter === "Billed" || filter === "Bill Deleted" ? req.status === filter : req.status === "Pending" && req.appointment_status === filter));
   return (
     <div>
       {/* Page Header */}
@@ -417,6 +441,10 @@ export default function Requests() {
           Refresh
         </button></div>
       </div>
+      <div className="grid sm:grid-cols-3 gap-4 mb-5">
+        {([{key:"today", title:"Today's Requests", count:todayRequests.length}, {key:"month", title:"This Month's Requests", count:monthRequests.length}, {key:"all", title:"All Requests", count:requests.length}] as const).map(item => <button type="button" key={item.key} onClick={() => { setPeriod(item.key); setFilter("All"); }} aria-pressed={period === item.key} className={`rounded-2xl border p-5 text-left transition-colors ${period === item.key ? "bg-sky-700 text-white border-sky-700 shadow-md" : "bg-white border-slate-200 hover:border-sky-500 text-slate-800"}`}><div className="flex items-center gap-2 text-sm font-semibold"><CalendarDays size={19}/>{item.title}</div><div className="text-3xl font-bold mt-3 tabular-nums">{loading || loadError ? "—" : item.count}</div></button>)}
+      </div>
+      <div className="card flex flex-wrap items-center gap-3 mb-5"><label htmlFor="request-date" className="font-semibold">Request received date (IST)</label><input id="request-date" type="date" className="form-input w-auto" value={period === "date" ? selectedDate : period === "today" ? today : ""} onChange={e => { if (e.target.value) { setSelectedDate(e.target.value); setPeriod("date"); setFilter("All"); } else setPeriod("all"); }}/><span className="text-sm text-slate-500">{loading || loadError ? "—" : `${periodRequests.length} requests · ${filteredRequests.length} shown`}</span><p className="w-full text-xs text-slate-500">Counts include billed requests, but exclude cancelled or removed requests. Based on the date received, not appointment date.</p></div>
       {/* Filters */}
       <div className="flex flex-wrap gap-2 mb-6">
         {[
@@ -425,6 +453,8 @@ export default function Requests() {
           "Reschedule Requested",
           "Confirmed",
           "Not Scheduled",
+          "Billed",
+          "Bill Deleted",
         ].map((item) => (
           <button
             key={item}
@@ -447,7 +477,7 @@ export default function Requests() {
       )}
       {/* Request Cards */}
       <div className="grid xl:grid-cols-2 gap-5">
-        {filteredRequests.map((req) => (
+        {!loading && !loadError && filteredRequests.map((req) => (
           <div key={req.request_id} className="card">
             <div className="flex flex-wrap justify-between gap-3">
               <h2 className="text-xl font-bold">
@@ -469,6 +499,8 @@ export default function Requests() {
               {req.vehicle_type || "Car"} Make: {req.car_make || req.car_name}
             </p>
             <p>{req.vehicle_type || "Car"} Number: {req.car_number}</p>
+            <p className="text-xs text-slate-500 mt-2">Received: {formatDate(requestDay(req.created_at) || null)}</p>
+            {req.status !== "Pending" && <p className="text-sm font-semibold mt-2 text-sky-700">{req.status}{req.invoice_number ? ` · ${req.invoice_number}` : ""}</p>}
             {req.status === "Pending" && <button type="button" className="text-sky-700 font-semibold text-sm inline-flex items-center gap-1 mt-2" disabled={loading || correcting} onClick={() => { setVehicleTarget(req); setCorrectedNumber(req.car_number || ""); }}><Pencil size={16}/> Edit Vehicle Number</button>}
             {/* Appointment Details */}
             <div className="bg-slate-50 p-4 rounded-xl mt-5 space-y-3">
@@ -538,7 +570,7 @@ export default function Requests() {
             </ul>
             {/* Appointment Actions */}
             <div className="flex flex-wrap gap-3">
-              {req.appointment_status === "Pending" && (
+              {req.status === "Pending" && req.appointment_status === "Pending" && (
                 <>
                   <button
                     className="bg-green-600 hover:bg-green-700 text-white rounded-xl px-4 py-3 font-semibold disabled:opacity-50"
@@ -562,7 +594,7 @@ export default function Requests() {
                   </button>
                 </>
               )}
-              {req.appointment_status === "Reschedule Requested" && (
+              {req.status === "Pending" && req.appointment_status === "Reschedule Requested" && (
                 <button
                   className="secondary-btn"
                   onClick={() =>
@@ -572,7 +604,7 @@ export default function Requests() {
                   Update Suggested Slots
                 </button>
               )}
-              {["Confirmed", "Not Scheduled"].includes(
+              {req.status === "Pending" && ["Confirmed", "Not Scheduled"].includes(
                 req.appointment_status
               ) && (
                 <button
@@ -588,6 +620,7 @@ export default function Requests() {
                 </button>
               )}
               {req.can_cancel && <button type="button" className="rounded-xl px-4 py-3 border border-red-200 text-red-700 font-semibold hover:bg-red-50 disabled:opacity-50" disabled={loading || loadError || cancelling || confirmingId !== null || openingId !== null} onClick={() => { setCancelTarget(req); setCancelReason(""); }}>Cancel Request</button>}
+              <button type="button" className="rounded-xl px-4 py-3 border border-red-200 text-red-700 font-semibold hover:bg-red-50 disabled:opacity-50 inline-flex items-center gap-2" disabled={loading || loadError || removingId !== null || cancelling || confirmingId !== null || openingId !== null || correcting || saving || appointmentSaving} onClick={() => removeRequest(req)}><Trash2 size={16}/>{removingId === req.request_id ? "Removing..." : "Delete Request"}</button>
             </div>
           </div>
         ))}

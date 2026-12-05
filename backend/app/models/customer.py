@@ -6,7 +6,7 @@ class Customer(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     user_id = db.Column(db.Integer, db.ForeignKey("users.id"), unique=True, nullable=True)
     name = db.Column(db.String(100), nullable=True)
-    mobile = db.Column(db.String(15), unique=True, nullable=True)
+    mobile = db.Column(db.String(15), nullable=True, index=True)
     village = db.Column(db.String(150), nullable=True)
     is_active = db.Column(db.Boolean, nullable=False, default=True, server_default=db.true())
     created_at = db.Column(db.DateTime(timezone=True), server_default=db.func.now())
