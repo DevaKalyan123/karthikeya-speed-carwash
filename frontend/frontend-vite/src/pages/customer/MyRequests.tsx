@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import { toast } from "react-toastify";
 import axios from "axios";
-import { CalendarDays, Clock, CheckCircle2, RefreshCw, Banknote, Smartphone, Trash2 } from "lucide-react";
+import { CalendarDays, Clock, CheckCircle2, RefreshCw, Banknote, Smartphone, Trash2, ClipboardList, Car } from "lucide-react";
 import { Link } from "react-router-dom";
 import { RequestAPI, PaymentAPI } from "../../services/api";
 import type { AppointmentDetails, PaymentMethod } from "../../services/api";
 import { useAuth } from "../../context/AuthContext";
+import "./PortalServicePages.css";
 
 interface RequestData extends AppointmentDetails {
   request_id: number;
@@ -142,17 +143,16 @@ export default function MyRequests() {
   };
 
   return (
-    <div>
-      <div className="flex justify-between items-center gap-3 mb-6">
-        <h1 className="page-title">{isManagement ? "My Customer Bookings" : "My Service Requests"}</h1>
-        <button className="secondary-btn flex items-center gap-2" onClick={load} disabled={loading || paymentId !== null || selectingId !== null || cancelling || deletingId !== null}>
-          <RefreshCw size={18} /> Refresh
+    <div className="ksp-page">
+      <header className="ksp-hero"><div className="ksp-hero-content"><span className="ksp-kicker"><ClipboardList size={15}/> SERVICE HISTORY</span><h1>{isManagement ? "My Customer Bookings" : "My Service Requests"}</h1><p>Track appointments, service progress and payment status.</p></div>
+        <button className="ksp-hero-button" onClick={load} disabled={loading || paymentId !== null || selectingId !== null || cancelling || deletingId !== null}>
+          <RefreshCw size={18} className={loading ? "ksp-spin" : ""}/> Refresh
         </button>
-      </div>
-      {!isManagement && <p className="text-sm text-slate-500 mb-5">Cancelled, paid or bill-deleted requests can be removed from your list after 24 hours. Your paid bills and service history stay saved.</p>}
-      {loading && <p>Loading requests...</p>}
-      {!loading && loadError && <p className="text-red-600">Unable to load requests. Please refresh.</p>}
-      <div className="grid lg:grid-cols-2 gap-5">
+      </header>
+      {!isManagement && <p className="ksp-note">Cancelled, paid or bill-deleted requests can be removed from your list after 24 hours. Your paid bills and service history stay saved.</p>}
+      {loading && <div className="ksp-empty"><RefreshCw className="ksp-spin" size={25}/><p>Loading requests...</p></div>}
+      {!loading && loadError && <p className="ksp-error">Unable to load requests. Please refresh.</p>}
+      <div className="ksp-card-grid">
         {requests.map((req) => {
           const id = req.invoice_id;
           const isUnpaid = req.payment_status === "Unpaid";
@@ -162,9 +162,9 @@ export default function MyRequests() {
           const validTip = Number.isFinite(tip) && Number.isFinite(service) && service + tip <= 999999999999;
           const previewTotal = validTip ? (service + tip) / 100 : null;
           return (
-          <div key={req.request_id} className="card">
-            <div className="flex flex-wrap justify-between gap-3">
-              <h2 className="text-xl font-bold">{req.car_make || req.car_name}</h2>
+          <div key={req.request_id} className="ksp-record" data-state={req.status === "Pending" ? req.appointment_status : req.status}>
+            <div className="ksp-record-header">
+              <div className="ksp-record-title"><span className="ksp-icon"><Car size={24}/></span><div><small>REQUEST #{req.request_id}</small><h2>{req.car_make || req.car_name}</h2></div></div>
               <span className={`px-3 py-1 rounded-full text-xs font-semibold ${statusClass(req.appointment_status)}`}>
                 {req.appointment_status === "Pending" ? "Pending Approval" : req.appointment_status}
               </span>
@@ -172,7 +172,7 @@ export default function MyRequests() {
             <p className="text-slate-500 mt-2">{req.vehicle_type || "Car"} · {req.car_number}</p>
             {(req.customer_name || req.mobile) && <p className="text-sm text-slate-600 mt-1">{[req.customer_name, req.mobile].filter(Boolean).join(" · ")}</p>}
             {(req.booking_source === "Management" || req.booking_source === "Admin") && <p className="text-xs text-sky-700 font-semibold mt-2">{req.booking_source === "Admin" ? "Admin-assisted booking" : "Staff-assisted booking"}</p>}
-            <div className="bg-slate-50 rounded-xl p-4 mt-5 space-y-3">
+            <div className="ksp-detail-panel space-y-3 mt-5"><span className="ksp-section-label">APPOINTMENT DETAILS</span>
               <div className="flex items-center gap-3"><CalendarDays size={20} className="text-sky-600" /> {formatDate(req.appointment_date)}</div>
               {(req.confirmed_start_time || req.preferred_start_time) && <div className="flex items-center gap-3"><Clock size={20} className="text-sky-600" />
                 {formatTime(req.confirmed_start_time || req.preferred_start_time)}{(req.confirmed_end_time || req.preferred_end_time) && ` - ${formatTime(req.confirmed_end_time || req.preferred_end_time)}`}
@@ -202,7 +202,7 @@ export default function MyRequests() {
               </div>
             )}
 
-            <div className="border-t border-slate-200 mt-5 pt-4 space-y-3">
+            <div className="ksp-service-list space-y-3">
               <h3 className="font-semibold">Selected Services</h3>
               {req.services.map((service) => <div key={service.service_id} className="flex justify-between gap-3 text-sm"><span>{service.service_name}</span><span className="font-semibold">{service.amount != null ? money(service.amount) : service.price != null ? `From ${money(service.price)}` : "Pending"}</span></div>)}
             </div>
@@ -211,7 +211,7 @@ export default function MyRequests() {
             {req.can_cancel && req.status !== "Cancelled" && <button type="button" className="mt-4 rounded-xl px-4 py-3 border border-red-200 text-red-700 font-semibold hover:bg-red-50 disabled:opacity-50" disabled={loading || loadError || cancelling || selectingId !== null || paymentId !== null} onClick={() => { setCancelTarget(req); setCancelReason(""); }}>Cancel Request</button>}
 
             {req.invoice_id !== null && (
-              <div className="mt-5 border border-sky-200 bg-sky-50 rounded-xl p-4 space-y-3">
+              <div className="ksp-price-panel mt-5 space-y-3">
                 <div className="flex justify-between gap-2"><h3 className="font-bold">Bill Summary</h3><span className="text-xs text-slate-500">{req.invoice_number}</span></div>
                 <div className="flex justify-between"><span>Subtotal</span><span>{money(req.subtotal)}</span></div>
                 <div className="flex justify-between text-green-700"><span>Discount</span><span>{Number(req.discount_amount) > 0 ? `- ${money(req.discount_amount)}` : "No Discount"}</span></div>
@@ -237,7 +237,7 @@ export default function MyRequests() {
           </div>
         ); })}
       </div>
-      {!loading && !loadError && !requests.length && <p>No service requests yet.</p>}
+      {!loading && !loadError && !requests.length && <div className="ksp-empty"><ClipboardList size={40}/><h3>No service requests yet</h3><p>Your service bookings will appear here.</p><Link to={`${base}/book`} className="ksp-empty-link">Book a Service</Link></div>}
       {cancelTarget && <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4"><div role="dialog" aria-modal="true" aria-label="Cancel appointment" className="bg-white rounded-2xl p-6 w-full max-w-md"><h2 className="text-xl font-bold">Cancel Appointment?</h2><p className="text-slate-600 mt-3">Cancel your appointment for {cancelTarget.car_make || cancelTarget.car_name} ({cancelTarget.car_number})?</p><label className="field-label mt-4" htmlFor="customer-cancel-reason">Reason (optional)</label><textarea id="customer-cancel-reason" className="form-input" rows={3} maxLength={250} value={cancelReason} disabled={cancelling} onChange={e => setCancelReason(e.target.value)} /><div className="flex gap-3 mt-5"><button onClick={cancel} disabled={cancelling} className="bg-red-600 text-white rounded-xl px-4 py-3 font-semibold disabled:opacity-50">{cancelling ? "Cancelling..." : "Confirm Cancellation"}</button><button onClick={() => setCancelTarget(null)} disabled={cancelling} className="secondary-btn">Keep Appointment</button></div></div></div>}
     </div>
   );

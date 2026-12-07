@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
-import { Download, Search, Plus, Trash2, UserPlus, RefreshCw, Pencil, CalendarDays } from "lucide-react";
+import { Download, Search, Plus, Trash2, UserPlus, RefreshCw, Pencil, CalendarDays, Users, Car, History } from "lucide-react";
 import { toast } from "react-toastify";
 import axios from "axios";
 import { AdminAPI, ServiceAPI } from "../../services/api";
 import type { VehicleType } from "../../services/api";
+import AdminPageHeader, { AdminMetric } from "./AdminPageHeader";
 
 interface Customer {
   customer_id: number;
@@ -210,19 +211,14 @@ export default function Customers() {
   };
 
   return (
-    <div>
-      <div className="mb-6">
-        <h1 className="page-title">Customers</h1>
-        <p className="text-slate-500 mt-2">Manage customer records and vehicle details.</p>
-      </div>
-      <div className="flex flex-wrap gap-3 mb-5">
+    <div className="ka-page">
+      <AdminPageHeader title="Customers" subtitle="Manage customer records, vehicles and service history." label="CUSTOMER DIRECTORY" icon={Users}><button className="ka-hero-primary" onClick={openAdd}><UserPlus size={19}/> Add Customer</button><button className="ka-hero-secondary" onClick={download}><Download size={18}/> Export Excel</button><button className="ka-hero-secondary" disabled={loading} onClick={() => setRefresh(value => value + 1)}><RefreshCw size={18} className={loading ? "ka-spin" : ""}/> Refresh</button></AdminPageHeader>
+      <div className="ka-metrics"><AdminMetric label="Matching Customers" value={loading || loadError ? "—" : customers.length} icon={Users} detail="Current date and search"/><AdminMetric label="Registered Vehicles" value={loading || loadError ? "—" : customers.reduce((sum, customer) => sum + customer.vehicles.length, 0)} icon={Car} tone="teal" detail="For matching customers"/><AdminMetric label="Total Recorded Visits" value={loading || loadError ? "—" : customers.reduce((sum, customer) => sum + customer.total_visits, 0)} icon={History} tone="green" detail="All visits of matching customers"/></div>
+      <div className="ka-toolbar">
         <div className="flex items-center border border-slate-200 bg-white rounded-xl px-4 grow">
           <Search size={20} className="text-slate-400" />
           <input className="w-full outline-none p-3" placeholder="Search name, mobile, car number..." value={search} onChange={e => setSearch(e.target.value)} />
         </div>
-        <button className="primary-btn flex items-center gap-2" onClick={openAdd}><UserPlus size={19} /> Add Customer</button>
-        <button className="secondary-btn flex items-center gap-2" onClick={download}><Download size={18} /> Export Excel</button>
-        <button className="secondary-btn flex items-center gap-2" disabled={loading} onClick={() => setRefresh(value => value + 1)}><RefreshCw size={18} /> Refresh</button>
       </div>
       <div className="card mb-5 flex flex-wrap gap-3 items-center">
         <CalendarDays className="text-sky-600" size={20}/><label htmlFor="customer-filter-date" className="font-semibold">Customer activity date (IST)</label>
@@ -238,13 +234,13 @@ export default function Customers() {
             <thead><tr><th>Customer</th><th>Mobile</th><th>Village</th><th>Vehicles</th><th>Total Visits</th><th>Action</th></tr></thead>
             <tbody>{customers.map(customer => (
               <tr key={customer.customer_id}>
-                <td className="font-semibold">{customer.name ?? ""}</td>
+                <td className="font-semibold"><div className="ka-person"><span className="ka-avatar"><Users size={17}/></span><span>{customer.name ?? ""}<small>#{customer.customer_id}</small></span></div></td>
                 <td>{customer.mobile ?? ""}</td>
                 <td>{customer.village ?? ""}</td>
                 <td>{customer.vehicles.map(vehicle => <div key={vehicle.vehicle_id} className="mb-2"><p className="font-medium">{vehicle.car_number}</p><p className="text-xs text-slate-500">{vehicle.vehicle_type || "Car"} · {vehicle.car_name}</p></div>)}{!customer.vehicles.length && "—"}</td>
                 <td>{customer.total_visits}</td>
                 <td><div className="flex items-center gap-4">
-                  <button className="text-sky-600 font-semibold whitespace-nowrap" onClick={() => viewHistory(customer.customer_id)}>View History</button>
+                  <button className="ka-inline-action" onClick={() => viewHistory(customer.customer_id)}><History size={16}/> View History</button>
                   <button className="text-sky-700 font-semibold flex items-center gap-1" onClick={() => openEdit(customer)}><Pencil size={16}/> Edit</button>
                   <button className="text-red-600 hover:text-red-800 flex items-center gap-1" onClick={() => setDeleteTarget(customer)}><Trash2 size={17} /> Delete</button>
                 </div></td>

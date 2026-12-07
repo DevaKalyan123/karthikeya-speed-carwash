@@ -3,7 +3,8 @@ import { AdminAPI, InvoiceAPI, PaymentAPI } from "../../services/api";
 import type { PaymentMethod } from "../../services/api";
 import { toast } from "react-toastify";
 import axios from "axios";
-import { RefreshCw, Trash2, CalendarDays } from "lucide-react";
+import { RefreshCw, Trash2, CalendarDays, Receipt, CheckCircle2, Clock } from "lucide-react";
+import AdminPageHeader, { AdminMetric } from "./AdminPageHeader";
 
 interface Bill {
   request_id: number;
@@ -163,8 +164,9 @@ export default function Billing() {
 
   const datedBills = bills.filter(bill => !selectedDate || billDate(bill) === selectedDate);
   const visible = datedBills.filter(bill => filter === "All" || bill.payment_status === filter);
-  return <div>
-    <div className="flex flex-wrap justify-between items-center gap-3 mb-6"><h1 className="page-title">Billing & Payments</h1><div className="flex flex-wrap gap-2"><button className="secondary-btn flex items-center gap-2" onClick={load} disabled={loading || saving}><RefreshCw size={18}/> Refresh</button><button className="flex items-center gap-2 rounded-xl px-4 py-3 bg-red-600 text-white font-semibold disabled:opacity-50" disabled={loading || saving || loadError || !bills.length || selectedDate !== "" || filter !== "All"} onClick={deleteAll}><Trash2 size={18}/> Delete All Bills</button></div></div>
+  return <div className="ka-page ka-billing-page">
+    <AdminPageHeader title="Billing & Payments" subtitle="Review invoices, confirm received payments and download receipts." label="FINANCIAL OPERATIONS" icon={Receipt}><button className="ka-hero-secondary" onClick={load} disabled={loading || saving}><RefreshCw size={18} className={loading ? "ka-spin" : ""}/> Refresh</button><button className="ka-hero-danger" disabled={loading || saving || loadError || !bills.length || selectedDate !== "" || filter !== "All"} onClick={deleteAll}><Trash2 size={18}/> Delete All Bills</button></AdminPageHeader>
+    <div className="ka-metrics"><AdminMetric label="Invoices" value={loading || loadError ? "—" : datedBills.length} icon={Receipt} detail="Selected invoice date"/><AdminMetric label="Paid / Closed" value={loading || loadError ? "—" : datedBills.filter(bill => bill.payment_status === "Paid").length} icon={CheckCircle2} tone="green" detail="Selected invoice date"/><AdminMetric label="Outstanding Bills" value={loading || loadError ? "—" : datedBills.filter(bill => bill.payment_status !== "Paid").length} icon={Clock} tone="amber" detail="Selected invoice date"/></div>
     <p className="text-xs text-slate-500 mb-4">Deleting generated bills removes them from active billing and dashboard revenue. Manual revenue stays unchanged. Original payment records are retained; no refund is issued.</p>
     <div className="card mb-5 flex flex-wrap items-center gap-3">
       <CalendarDays size={20} className="text-sky-600"/><label htmlFor="billing-date" className="font-semibold">Invoice Date (IST)</label>

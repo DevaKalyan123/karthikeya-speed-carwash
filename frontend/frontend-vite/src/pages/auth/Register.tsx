@@ -3,6 +3,7 @@ import type { FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
 import axios from "axios";
+import "./Auth.css";
 
 import { AuthAPI } from "../../services/api";
 import logo from "../../assets/logo.png";
@@ -40,8 +41,9 @@ export default function Register() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4 bg-sky-50">
-      <div className="bg-white w-full max-w-md rounded-3xl shadow-xl p-8">
+    <div className="ka-auth">
+
+  <div className="ka-card">
         <img
           src={logo}
           alt="Karthikeya Speed"

@@ -1,0 +1,503 @@
+/* ==============================
+   PREMIUM AUTHENTICATION DESIGN
+================================ */
+
+.ka-auth {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+
+  padding: 24px;
+
+  background:
+    radial-gradient(circle at 15% 20%, #2563eb55, transparent 35%),
+    radial-gradient(circle at 85% 80%, #22d3ee55, transparent 35%),
+    linear-gradient(135deg, #071b36, #104d80, #087f9f);
+
+  background-size: 160% 160%;
+  animation: kaBackground 12s ease infinite;
+}
+
+/* Moving background rings */
+
+.ka-auth::before,
+.ka-auth::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  border-radius: 50%;
+}
+
+.ka-auth::before {
+  width: 220px;
+  height: 220px;
+  top: -50px;
+  left: -70px;
+
+  border: 22px solid #67e8f920;
+
+  box-shadow:
+    0 0 0 40px #67e8f912,
+    0 0 0 85px #67e8f908;
+
+  animation: kaRingMove 9s ease-in-out infinite alternate;
+}
+
+.ka-auth::after {
+  width: 280px;
+  height: 280px;
+  right: -70px;
+  bottom: -90px;
+
+  border: 30px solid #a78bfa25;
+
+  box-shadow:
+    0 0 0 45px #a78bfa12,
+    0 0 0 90px #22d3ee12;
+
+  animation: kaRingMove 12s ease-in-out infinite alternate-reverse;
+}
+
+/* Main authentication card */
+
+.ka-auth .ka-card {
+  position: relative;
+  width: 100%;
+  max-width: 440px;
+
+  padding: 32px;
+
+  background: #ffffff;
+  border: 1px solid #bae6fd;
+  border-radius: 28px;
+
+  box-shadow:
+    0 25px 80px #02061750,
+    0 0 40px #22d3ee15;
+
+  animation: kaCardEnter .7s ease both;
+}
+
+/* Animated top border */
+
+.ka-card::before {
+  content: "";
+  position: absolute;
+
+  top: 0;
+  left: 15%;
+  width: 70%;
+  height: 4px;
+
+  border-radius: 0 0 10px 10px;
+
+  background: linear-gradient(
+    90deg,
+    #0284c7,
+    #22d3ee,
+    #818cf8,
+    #34d399,
+    #0284c7
+  );
+
+  background-size: 300% 100%;
+  animation: kaGradient 4s linear infinite;
+}
+
+/* Floating company logo */
+
+.ka-card > img {
+  display: block;
+  width: 190px;
+  max-width: 100%;
+  height: auto;
+
+  margin: 12px auto 24px;
+
+  animation: kaLogoFloat 4s ease-in-out 3;
+}
+
+/* Animated heading */
+
+.ka-card h1 {
+  font-size: clamp(25px, 4vw, 32px);
+  font-weight: 800;
+  letter-spacing: -.6px;
+
+  color: #075985;
+
+  background: linear-gradient(
+    100deg,
+    #075985,
+    #0284c7,
+    #6d28d9,
+    #047857,
+    #075985
+  );
+
+  background-size: 300% 100%;
+  background-clip: text;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+
+  animation: kaGradient 6s ease infinite;
+}
+
+/* Form field labels */
+
+.ka-card .field-label {
+  color: #334155;
+  font-size: 13px;
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+
+/* Form input styling */
+
+.ka-card .form-input,
+.ka-card form .border-slate-300 {
+  background: #f8fafc;
+  border: 1px solid #dce5ee;
+  border-radius: 12px;
+
+  transition:
+    border-color .25s,
+    box-shadow .25s,
+    background .25s;
+}
+
+.ka-card .form-input:focus,
+.ka-card form .border-slate-300:focus-within {
+  background: white;
+  border-color: #0ea5e9;
+
+  outline: none;
+
+  box-shadow: 0 0 0 4px #0ea5e918;
+}
+
+.ka-card input {
+  min-width: 0;
+}
+
+.ka-card form .border-slate-300 input {
+  background: transparent;
+}
+
+.ka-card form svg {
+  transition: transform .3s, color .3s;
+}
+
+.ka-card form .border-slate-300:focus-within svg {
+  color: #0284c7;
+  transform: scale(1.1);
+}
+
+/* Gradient submit button */
+
+.ka-card .primary-btn {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+
+  width: 100%;
+  min-height: 50px;
+
+  padding: 13px 20px;
+
+  border: 0;
+  border-radius: 12px;
+
+  color: white;
+  font-weight: 800;
+
+  background: linear-gradient(
+    120deg,
+    #0369a1,
+    #0284c7,
+    #2563eb
+  );
+
+  background-size: 200% 100%;
+
+  box-shadow: 0 6px 20px #0284c730;
+
+  transition:
+    transform .3s,
+    box-shadow .3s,
+    background-position .4s;
+}
+
+/* Button shine */
+
+.ka-card .primary-btn::before {
+  content: "";
+  position: absolute;
+
+  top: 0;
+  left: -100%;
+  width: 70%;
+  height: 100%;
+
+  pointer-events: none;
+
+  background: linear-gradient(
+    90deg,
+    transparent,
+    #ffffff40,
+    transparent
+  );
+
+  transform: skewX(-20deg);
+  animation: kaButtonShine 3s ease 3;
+}
+
+.ka-card .primary-btn:hover:not(:disabled) {
+  transform: translateY(-3px);
+  background-position: 100% 50%;
+  box-shadow: 0 12px 25px #0284c750;
+}
+
+.ka-card .primary-btn:active:not(:disabled) {
+  transform: scale(.97);
+}
+
+.ka-card .primary-btn:disabled {
+  opacity: .65;
+  cursor: wait;
+}
+
+/* Animated links */
+
+.ka-card a {
+  transition: color .25s, transform .25s;
+}
+
+.ka-card a:hover {
+  color: #0284c7;
+  text-decoration: underline;
+}
+
+.ka-card a:hover svg {
+  transform: translateX(-3px);
+}
+
+.ka-card a svg {
+  transition: transform .25s;
+}
+
+.ka-card :is(a, button):focus-visible {
+  outline: 3px solid #38bdf8;
+  outline-offset: 3px;
+}
+
+/* Animations */
+
+@keyframes kaBackground {
+  0%, 100% {
+    background-position: 0% 50%;
+  }
+
+  50% {
+    background-position: 100% 50%;
+  }
+}
+
+@keyframes kaRingMove {
+  from {
+    transform: translate(0, 0) rotate(0);
+  }
+
+  to {
+    transform: translate(90px, 60px) rotate(20deg);
+  }
+}
+
+@keyframes kaCardEnter {
+  from {
+    opacity: 0;
+    transform: translateY(30px) scale(.96);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes kaLogoFloat {
+  0%, 100% {
+    transform: translateY(0);
+  }
+
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes kaGradient {
+  0%, 100% {
+    background-position: 0% 50%;
+  }
+
+  50% {
+    background-position: 100% 50%;
+  }
+}
+
+@keyframes kaButtonShine {
+  0% {
+    left: -100%;
+  }
+
+  60%, 100% {
+    left: 150%;
+  }
+}
+
+/* Mobile responsive */
+
+@media (max-width: 480px) {
+  .ka-auth {
+    padding: 15px;
+  }
+
+  .ka-auth .ka-card {
+    padding: 24px 20px;
+    border-radius: 22px;
+  }
+
+  .ka-card > img {
+    width: 165px;
+  }
+}
+
+/* Accessibility */
+
+@media (prefers-reduced-motion: reduce) {
+  .ka-auth,
+  .ka-auth *,
+  .ka-auth::before,
+  .ka-auth::after,
+  .ka-auth *::before,
+  .ka-auth *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+/* Premium white background */
+.ka-auth {
+  background: 
+    radial-gradient(circle at 10% 20%, #e0f2fe, transparent 25%),
+    radial-gradient(circle at 90% 80%, #ede9fe, transparent 25%),
+    #dcdbdc;
+
+  animation: none;
+}
+
+/* Colourful floating rings */
+.ka-auth::before {
+  width: 150px;
+  height: 150px;
+  top: 12%;
+  left: 12%;
+
+  border: 3px solid #38bdf850;
+
+  box-shadow:
+    0 0 0 25px #38bdf812,
+    0 0 0 55px #38bdf808,
+    220px 180px 0 -45px #a78bfa30,
+    -70px 350px 0 -35px #34d39930;
+
+  animation: kaRingMove 9s ease-in-out infinite alternate;
+}
+
+.ka-auth::after {
+  width: 180px;
+  height: 180px;
+  right: 10%;
+  bottom: 10%;
+
+  border: 3px solid #818cf850;
+
+  box-shadow:
+    0 0 0 25px #818cf812,
+    0 0 0 55px #818cf808,
+    -180px -180px 0 -60px #22d3ee40,
+    60px -320px 0 -55px #f472b630;
+
+  animation: kaRingMove 12s ease-in-out infinite alternate;
+}
+
+/* Modern login card */
+.ka-auth .ka-card {
+  max-width: 450px;
+  padding: 28px 32px;
+
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 24px;
+
+  box-shadow:
+    0 20px 60px #0f172a0d,
+    0 4px 15px #0284c710;
+}
+
+/* Compact animated logo */
+.ka-card > img {
+  width: 175px;
+  margin: 5px auto 18px;
+}
+
+/* Modern heading */
+.ka-card h1 {
+  font-size: 30px;
+  font-weight: 800;
+}
+
+/* Clean input fields */
+.ka-card .form-input,
+.ka-card form .border-slate-300 {
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+}
+
+.ka-card .form-input:focus,
+.ka-card form .border-slate-300:focus-within {
+  border-color: #0ea5e9;
+  box-shadow: 0 0 0 4px #0ea5e915;
+}
+
+/* Premium button */
+.ka-card .primary-btn {
+  background: linear-gradient(
+    110deg,
+    #0369a1,
+    #0284c7,
+    #0891b2
+  );
+
+  background-size: 200% 100%;
+  border-radius: 12px;
+  animation: kaGradient 5s ease infinite;
+}
+
+/* Mobile responsive */
+@media (max-width: 480px) {
+  .ka-auth .ka-card {
+    padding: 22px 20px;
+  }
+
+  .ka-auth::before,
+  .ka-auth::after {
+    width: 80px;
+    height: 80px;
+  }
+}

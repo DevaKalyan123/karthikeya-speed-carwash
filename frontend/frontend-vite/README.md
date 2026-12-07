@@ -51,3 +51,11 @@ Replace only the included files. Copy frontend/src into your actual frontend sou
 5. Confirm a customer-requested payment; the proposed tip is prefilled, not added twice. Test direct Cash, invalid tips, wrong amount, already-paid bill and cancelled bill.
 
 Do not clear production records automatically. After final validation, back up the database and confirm which records are test data before a separate cleanup.
+
+
+
+# Modern admin management pages
+
+Copy all eight files under `frontend/frontend-vite/src/pages/admin` into the existing project. This introduces a shared visual header and stylesheet while retaining the existing API integrations. The original admin sidebar, dashboard, requests page and QR component are not changed. No backend/database/npm changes are required.
+
+Customers, Billing, Services, Management Staff, Password Reset Requests and Settings receive blue gradient headers, actual-data metric cards where applicable, animated entrance, icons, styled tables and dialogs, and mobile-friendly horizontal table scrolling. The existing actions, filters, security verification and payment checks are preserved. Financial counts are based on the selected invoice date; customer metrics are based on matching customers, not daily visits. Verify all six pages and their actions in your running application before deployment.

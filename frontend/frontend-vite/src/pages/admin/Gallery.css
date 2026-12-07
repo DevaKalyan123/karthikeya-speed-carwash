@@ -1,0 +1,48 @@
+.kg-gallery{--kg-blue:#057eb5;--kg-ink:#102847;--kg-line:#dce8f2;min-width:0;color:var(--kg-ink);animation:kg-enter .45s ease both}
+.kg-hero{position:relative;isolation:isolate;overflow:hidden;display:flex;align-items:center;justify-content:space-between;gap:24px;padding:clamp(24px,4vw,48px);border-radius:26px;color:white;background:linear-gradient(120deg,#0a2a5c,#075c9a 60%,#079dcb);box-shadow:0 16px 35px #0b5b8b25}
+.kg-hero::before,.kg-hero::after{content:"";position:absolute;z-index:-1;pointer-events:none;border-radius:50%;border:40px solid #a5edff18;width:640px;height:360px;right:-130px;bottom:-260px;transform:rotate(-14deg);animation:kg-wave 6s ease-in-out 2 alternate}
+.kg-hero::after{right:100px;bottom:-300px;border-width:70px;animation-delay:.4s}
+.kg-hero-copy{position:relative;z-index:1;min-width:0}
+.kg-kicker{display:inline-flex;gap:8px;align-items:center;font-size:11px;font-weight:800;letter-spacing:.12em;background:#ffffff18;border:1px solid #ffffff35;padding:8px 12px;border-radius:9px;color:#e0f7ff}
+.kg-title{font-size:clamp(27px,3.4vw,43px);font-weight:800;line-height:1.12;margin:16px 0 10px;letter-spacing:-.035em}
+.kg-website{display:inline-flex;align-items:center;gap:9px;margin-top:22px;padding:12px 17px;border-radius:12px;background:#fff;color:#07528c;font-weight:750;transition:transform .2s,box-shadow .2s}
+.kg-website:hover{transform:translateY(-3px);box-shadow:0 8px 20px #032b5a55}
+.kg-hero-icon{flex:none;display:grid;place-items:center;width:142px;height:142px;border-radius:34px;border:1px solid #b9f4ff80;background:linear-gradient(145deg,#42d5f855,#ffffff0d);box-shadow:inset 0 0 22px #a6f3ff30,0 12px 30px #06387350;color:white;animation:kg-float 3s ease-in-out 3}
+.kg-panel{background:white;border:1px solid var(--kg-line);border-radius:22px;padding:clamp(16px,2.5vw,28px);box-shadow:0 6px 22px #1438590b;animation:kg-enter .55s ease both;min-width:0}
+.kg-section-head{display:flex;align-items:center;gap:13px}
+.kg-section-head h2{font-size:clamp(18px,2vw,23px);font-weight:800;line-height:1.3}
+.kg-section-head p{font-size:13px;color:#64748b;margin-top:4px}
+.kg-icon{flex:none;display:grid;place-items:center;width:50px;height:50px;color:#0878ae;border-radius:15px;background:linear-gradient(135deg,#e3f6fe,#c9e9f9)}
+.kg-counter{background:#edf7ff;color:#075e92;padding:7px 10px;border-radius:99px;font-size:12px;font-weight:700;white-space:nowrap}
+.kg-gallery .form-input{border-color:var(--kg-line);transition:border-color .2s,box-shadow .2s}
+.kg-gallery .form-input:focus{outline:none;border-color:#0895d0;box-shadow:0 0 0 3px #0ea5e918}
+.kg-upload{min-width:0;display:block;padding:16px;border:1px solid var(--upload-border);border-radius:18px;cursor:pointer;background:var(--upload-bg);transition:transform .2s,box-shadow .2s,border-color .2s;color:var(--upload-ink)}
+.kg-before{--upload-ink:#9a430c;--upload-bg:#fffaf0;--upload-border:#fed7aa}
+.kg-after{--upload-ink:#08734e;--upload-bg:#f0fdf7;--upload-border:#a7f3d0}
+.kg-upload:hover,.kg-upload:focus-within{transform:translateY(-3px);border-color:var(--upload-ink);box-shadow:0 8px 24px #0f294511}
+.kg-upload-label{display:flex;align-items:center;gap:8px;font-weight:800;font-size:14px;margin-bottom:12px}
+.kg-drop{height:176px;border:1px dashed var(--upload-border);border-radius:13px;background:#ffffff9c;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:8px;text-align:center;padding:12px;color:#53667c}
+.kg-drop strong{color:var(--upload-ink);font-size:14px}
+.kg-cloud{display:grid;place-items:center;width:55px;height:55px;border-radius:15px;background:var(--upload-bg);color:var(--upload-ink);transition:transform .25s}
+.kg-upload:hover .kg-cloud{transform:translateY(-5px)}
+.kg-preview{display:block;width:100%;height:176px;object-fit:contain;border-radius:13px;background:white;animation:kg-enter .35s ease both}
+.kg-file{display:block;width:100%;min-width:0;margin-top:12px;font-size:12px;color:#53667c}
+.kg-file::file-selector-button{background:white;color:var(--upload-ink);border:1px solid var(--upload-border);border-radius:8px;padding:9px;font-weight:700;margin-right:8px;cursor:pointer}
+.kg-ready{border-style:solid;border-color:var(--upload-ink)}
+.kg-permission{display:flex;align-items:flex-start;gap:10px;padding:15px;border:1px solid #cce8fa;border-radius:14px;background:#f1faff;font-size:13px;color:#334e68;line-height:1.5}
+.kg-publish{display:inline-flex;align-items:center;justify-content:center;gap:10px;border-radius:12px;padding:14px 22px;font-weight:750;color:white;background:linear-gradient(135deg,#078ec7,#0753a7);box-shadow:0 7px 15px #057eb533;transition:transform .2s,box-shadow .2s}
+.kg-publish:not(:disabled):hover{transform:translateY(-2px);box-shadow:0 10px 24px #057eb54d}
+.kg-publish:disabled{opacity:.55;cursor:not-allowed;box-shadow:none}
+.kg-published{transition:box-shadow .25s,transform .25s}
+.kg-published:hover{transform:translateY(-4px);box-shadow:0 12px 30px #14385918}
+.kg-published img{transition:transform .4s}.kg-published img:hover{transform:scale(1.035)}
+.kg-empty{padding:44px 18px;border-style:dashed}
+.kg-gallery button:focus-visible,.kg-gallery a:focus-visible,.kg-gallery input:focus-visible{outline:2px solid #087cb9;outline-offset:3px}
+.kg-gallery button:disabled,.kg-gallery input:disabled{cursor:not-allowed}
+.kg-spin{animation:kg-spin 1s linear infinite}
+@keyframes kg-enter{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+@keyframes kg-wave{to{transform:translate(-50px,-25px) rotate(-8deg)}}
+@keyframes kg-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-9px)}}
+@keyframes kg-spin{to{transform:rotate(360deg)}}
+@media(max-width:640px){.kg-hero-icon{display:none}.kg-hero{border-radius:20px}.kg-section-head{flex-wrap:wrap}.kg-counter{margin-left:0}.kg-publish{width:100%}.kg-gallery .kg-panel{border-radius:16px}}
+@media(prefers-reduced-motion:reduce){.kg-gallery,.kg-gallery *,.kg-gallery *::before,.kg-gallery *::after{animation:none!important;transition:none!important}.kg-upload:hover,.kg-published:hover,.kg-website:hover,.kg-publish:hover{transform:none!important}}

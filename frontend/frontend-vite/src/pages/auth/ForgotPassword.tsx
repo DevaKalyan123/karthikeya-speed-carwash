@@ -1,6 +1,8 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
 
+import "./Auth.css";
+
 import {
   Link,
   useLocation,
@@ -130,9 +132,9 @@ export default function ForgotPassword() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4 bg-linear-to-br from-sky-100 to-white">
+    <div className="ka-auth">
 
-      <div className="w-full max-w-md bg-white rounded-3xl shadow-xl border border-sky-100 p-8">
+  <div className="ka-card">
 
         <img
           src={logo}

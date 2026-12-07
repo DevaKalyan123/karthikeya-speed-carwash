@@ -1,7 +1,10 @@
 import { useEffect, useState } from "react";
-import { Download, RefreshCw, CheckCircle2 } from "lucide-react";
+import { Download, RefreshCw, CheckCircle2, Receipt, Car } from "lucide-react";
 import { toast } from "react-toastify";
 import { InvoiceAPI } from "../../services/api";
+import { Link } from "react-router-dom";
+import { useAuth } from "../../context/AuthContext";
+import "./PortalServicePages.css";
 
 interface Invoice {
   invoice_id: number;
@@ -27,6 +30,8 @@ interface Invoice {
 const money = (value: string | null) => value == null ? "—" : Number(value).toLocaleString("en-IN", { style: "currency", currency: "INR" });
 
 export default function MyBills() {
+  const { user } = useAuth();
+  const base = user?.role === "management" ? "/management" : "/customer";
   const [bills, setBills] = useState<Invoice[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
@@ -62,20 +67,19 @@ export default function MyBills() {
     finally { setDownloading(null); }
   };
 
-  return <div>
-    <div className="flex justify-between items-center gap-3 mb-6"><h1 className="page-title">My Bills</h1><button className="secondary-btn flex items-center gap-2" disabled={loading} onClick={load}><RefreshCw size={18} /> Refresh</button></div>
-    <p className="text-slate-500 mb-5">Completed payments and final invoices.</p>
-    {loading && <p>Loading bills...</p>}
-    {!loading && error && <p className="text-red-600">Unable to load bills. Please refresh.</p>}
-    <div className="grid md:grid-cols-2 gap-5">
-      {bills.map(bill => <div key={bill.invoice_id} className="card">
-        <div className="flex justify-between flex-wrap gap-2"><h2 className="font-bold">{bill.invoice_number}</h2><span className="bg-green-100 text-green-700 rounded-full px-3 py-1 text-xs font-semibold flex gap-1 items-center"><CheckCircle2 size={14}/> Paid / Closed</span></div>
+  return <div className="ksp-page">
+    <header className="ksp-hero"><div className="ksp-hero-content"><span className="ksp-kicker"><Receipt size={15}/> PAYMENT RECORDS</span><h1>My Bills</h1><p>Completed payments and final invoices. Download your receipts whenever you need them.</p></div><button className="ksp-hero-button" disabled={loading} onClick={load}><RefreshCw size={18} className={loading ? "ksp-spin" : ""}/> Refresh</button></header>
+    {loading && <div className="ksp-empty"><RefreshCw size={25} className="ksp-spin"/><p>Loading bills...</p></div>}
+    {!loading && error && <p className="ksp-error">Unable to load bills. Please refresh.</p>}
+    <div className="ksp-card-grid">
+      {bills.map(bill => <div key={bill.invoice_id} className="ksp-record" data-state="Paid">
+        <div className="ksp-record-header"><div className="ksp-record-title"><span className="ksp-icon"><Receipt size={24}/></span><div><small>INVOICE</small><h2>{bill.invoice_number}</h2></div></div><span className="bg-green-100 text-green-700 rounded-full px-3 py-1 text-xs font-semibold flex gap-1 items-center"><CheckCircle2 size={14}/> Paid / Closed</span></div>
         <p className="mt-4 font-semibold">{bill.car_make || bill.car_name}</p><p className="text-slate-500">{bill.car_number}</p>
         {bill.customer_name && <p className="text-sm text-slate-600 mt-2">{bill.customer_name} {bill.mobile ? `· ${bill.mobile}` : ""}</p>}
-        <div className="border-t mt-4 pt-4 space-y-2">
+        <div className="ksp-service-list space-y-2"><h3 className="ksp-section-label"><Car size={15}/> SERVICES</h3>
           {bill.services?.map((service, index) => <div key={index} className="flex justify-between gap-2 text-sm"><span>{service.service_name}</span><span>{money(service.amount)}</span></div>)}
         </div>
-        <div className="bg-sky-50 rounded-xl p-4 mt-4 space-y-3">
+        <div className="ksp-price-panel mt-4 space-y-3">
           <div className="flex justify-between"><span>Subtotal</span><span>{money(bill.subtotal)}</span></div>
           <div className="flex justify-between text-green-700"><span>Discount</span><span>{Number(bill.discount_amount) > 0 ? `- ${money(bill.discount_amount)}` : "No Discount"}</span></div>
           <div className="flex justify-between"><span>Service Amount</span><span>{money(bill.service_amount)}</span></div>
@@ -86,6 +90,6 @@ export default function MyBills() {
         <button onClick={() => download(bill)} disabled={downloading !== null} className="primary-btn mt-5 flex items-center gap-2"><Download size={18} /> {downloading === bill.invoice_id ? "Downloading..." : "Download Bill"}</button>
       </div>)}
     </div>
-    {!loading && !error && !bills.length && <p>No completed bills yet. Your invoice will appear here after admin confirms payment.</p>}
+    {!loading && !error && !bills.length && <div className="ksp-empty"><Receipt size={44}/><h3>No completed bills yet</h3><p>Your invoice will appear here after admin confirms payment.</p><Link className="ksp-empty-link" to={`${base}/requests`}>View My Requests</Link></div>}
   </div>;
 }

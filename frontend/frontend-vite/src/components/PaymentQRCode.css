@@ -1,0 +1,25 @@
+.ks-payqr-card{display:flex;align-items:center;justify-content:space-between;gap:24px;padding:24px;border:1px solid #d6e7f1;border-radius:20px;background:linear-gradient(125deg,#fff,#eef8ff);box-shadow:0 8px 25px #12344c0a;color:#102238;min-width:0}
+.ks-payqr-copy{flex:1;min-width:0;max-width:640px}
+.ks-payqr-kicker{display:inline-flex;align-items:center;gap:8px;color:#036996;font-size:12px;font-weight:800;letter-spacing:.1em}
+.ks-payqr-copy h2,.ks-payqr-dialog-header h2{font-size:clamp(1.35rem,3vw,1.8rem);font-weight:800;margin:8px 0;color:#102238}
+.ks-payqr-copy p{font-size:14px;color:#475569;margin:8px 0;line-height:1.6}
+.ks-payqr-copy .ks-payqr-name{font-weight:750;color:#075985}
+.ks-payqr-copy small{display:block;color:#475569;line-height:1.5;font-size:12px;margin-top:12px}
+.ks-payqr-button{display:inline-flex;align-items:center;gap:9px;justify-content:center;padding:12px 17px;border:0;border-radius:12px;background:#0369a1;color:white;font-weight:750;margin-top:9px;cursor:pointer}
+.ks-payqr-button:hover{background:#075985}
+.ks-payqr-compact{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid #ffffff70;border-radius:11px;background:#e0f7ff;color:#06456d;font-size:13px;font-weight:750;padding:12px 15px;cursor:pointer;transition:background .2s,transform .2s;line-height:inherit}
+.ks-payqr-compact:hover{background:#fff;transform:translateY(-2px)}
+.ks-payqr-compact:focus-visible,.ks-payqr-dialog button:focus-visible{outline:3px solid #38bdf8;outline-offset:3px}
+@media(max-width:480px){.ks-payqr-compact{width:100%}}
+.ks-payqr-preview{padding:10px;background:white;border:1px solid #d7e4ee;border-radius:16px;cursor:zoom-in;flex-shrink:0;box-shadow:0 6px 20px #12344c12}
+.ks-payqr-preview img{display:block;width:clamp(155px,20vw,220px);height:auto;object-fit:contain;border-radius:4px}
+.ks-payqr-dialog{position:fixed;inset:0;margin:auto;width:min(94vw,520px);max-height:94dvh;padding:0;border:0;border-radius:20px;background:white;color:#102238;overflow:auto;box-shadow:0 20px 70px #0006}
+.ks-payqr-dialog::backdrop{background:#051324d9}
+.ks-payqr-dialog-body{padding:16px;display:flex;flex-direction:column;align-items:center;gap:10px}
+.ks-payqr-dialog-header{width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.ks-payqr-dialog-header h2{margin:0}
+.ks-payqr-dialog-header button{background:#eaf1f5;border:0;border-radius:10px;padding:8px;cursor:pointer;color:#102238}
+.ks-payqr-dialog-body img{display:block;max-width:100%;max-height:72dvh;width:auto;height:auto;object-fit:contain}
+.ks-payqr-dialog-body p{font-size:12px;text-align:center;color:#475569;margin:0;line-height:1.5}
+.ks-payqr-card button:focus-visible{outline:3px solid #38bdf8;outline-offset:3px}
+@media(max-width:600px){.ks-payqr-card{flex-direction:column;align-items:stretch;padding:18px;gap:15px}.ks-payqr-preview{align-self:center}.ks-payqr-preview img{width:min(220px,65vw)}.ks-payqr-button{width:100%}.ks-payqr-dialog-body{padding:12px}.ks-payqr-dialog-body img{max-height:71dvh}}

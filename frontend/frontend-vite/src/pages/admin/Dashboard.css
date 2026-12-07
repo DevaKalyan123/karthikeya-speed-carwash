@@ -28,3 +28,153 @@
 @media(max-width:480px){.kd-hero{border-radius:17px;padding:18px;gap:18px}.kd-eyebrow{gap:7px}.kd-hero-actions a{width:100%;justify-content:center}.kd-metrics,.kd-payment-grid{gap:9px}.kd-metric{padding:12px;min-height:147px;gap:10px}.kd-metric-copy>strong{font-size:20px}.kd-icon{width:36px;height:36px;border-radius:9px}.kd-icon svg{width:18px;height:18px}.kd-metric-arrow{right:9px;top:10px;width:13px}.kd-compact{min-height:125px;align-items:flex-start;flex-direction:column;gap:9px}.kd-compact .kd-metric-copy>strong{font-size:22px}.kd-chart-content{grid-template-columns:1fr}.kd-chart-card{padding:15px}.kd-tabs{width:100%}.kd-tabs button{flex:1}.kd-dashboard{gap:22px}}
 @media(max-width:350px){.kd-metrics,.kd-payment-grid{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){.kd-dashboard *,.kd-dashboard *::before,.kd-dashboard *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+
+/* Animated ocean-blue dashboard theme: decorative motion only. */
+.kd-dashboard{--kd-border:#dce9f3;gap:30px}
+.kd-hero{
+  background-image:radial-gradient(ellipse at 82% 20%,#0ea5e968 0%,transparent 47%),radial-gradient(ellipse at 18% 100%,#2563eb55 0%,transparent 43%),linear-gradient(118deg,#071c3c 5%,#113e79 38%,#0369a1 68%,#0c89a3 100%);
+  background-size:145% 145%,155% 155%,190% 190%;background-position:100% 0,0 100%,0 50%;
+  box-shadow:0 18px 42px #0b4d7635,inset 0 1px 0 #ffffff26;
+  border:1px solid #6acaff30;padding:clamp(24px,3.5vw,48px)
+}
+.kd-hero:before{width:470px;height:470px;right:-90px;top:-205px;border-color:#a5eaff35;box-shadow:0 0 0 38px #a5eaff14,0 0 0 80px #a5eaff0b,0 0 0 124px #a5eaff08}
+.kd-hero:after{width:390px;height:390px;left:15%;bottom:-320px;border-color:#b5e6ff2e;box-shadow:0 0 0 33px #a5eaff12,0 0 0 73px #a5eaff0a,0 0 0 108px #a5eaff06}
+.kd-hero-motion{position:absolute;inset:0;z-index:-1;pointer-events:none;overflow:hidden}
+.kd-hero-motion:before,.kd-hero-motion:after{content:"";position:absolute;border-radius:50%;pointer-events:none}
+.kd-hero-motion:before{width:68%;height:185%;top:-77%;left:34%;background:radial-gradient(ellipse,#38bdf848 0%,#38bdf80b 45%,transparent 67%)}
+.kd-hero-motion:after{width:85%;height:150%;bottom:-118%;left:-15%;border:2px solid #85d9fc32;box-shadow:0 0 0 24px #38bdf810,0 0 0 52px #38bdf809;transform:rotate(-16deg)}
+.kd-hero-aside{background:linear-gradient(145deg,#ffffff20,#ffffff0d);border-color:#b8ecff35;box-shadow:inset 0 1px 0 #ffffff25,0 12px 30px #071c3c18}
+.kd-hero-aside>strong{color:#fff;text-shadow:0 3px 16px #0c4a6e55}
+.kd-hero-actions a,.kd-dashboard .ks-payqr-compact{min-height:46px;font-size:13px;font-weight:750;box-shadow:0 4px 12px #061a3820}
+.kd-hero-actions a:hover,.kd-dashboard .ks-payqr-compact:hover{box-shadow:0 8px 18px #0c294b45}
+.kd-motion-toggle{display:inline-flex;align-items:center;gap:5px;border:0;background:transparent;color:#d6edff;padding:3px 0;font-size:11px!important;text-decoration:underline;text-underline-offset:3px}
+.kd-motion-toggle:hover{color:white}
+.kd-metric,.kd-period,.kd-chart-card{box-shadow:0 5px 18px #0c48700d}
+.kd-metric{background:linear-gradient(142deg,#fff 48%,var(--kd-tint) 100%);border-radius:18px}
+.kd-metric:after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(110deg,transparent 34%,#ffffffa0 48%,transparent 62%);transform:translateX(-110%)}
+.kd-metric:hover:after{transform:translateX(110%);transition:transform .85s ease}
+.kd-metric:hover{box-shadow:0 12px 32px #087eae22;transform:translateY(-5px)}
+.kd-icon{box-shadow:inset 0 1px 0 #ffffffb0,0 4px 10px #1b41620c}
+.kd-period,.kd-chart-card{transition:transform .25s ease,box-shadow .25s ease,border-color .25s ease}
+.kd-period:hover,.kd-chart-card:hover{border-color:#9bcfea;box-shadow:0 12px 30px #0c487017;transform:translateY(-3px)}
+.kd-section-heading h2{color:#102c4d}
+.kd-dashboard .kd-hero.kd-enter{animation:kd-enter .55s cubic-bezier(.22,.75,.25,1) backwards,kd-ocean-gradient 15s ease-in-out infinite alternate}
+.kd-hero:before{animation:kd-ocean-ring 16s ease-in-out infinite alternate}
+.kd-hero:after{animation:kd-ocean-wave 13s ease-in-out infinite alternate}
+.kd-hero-motion:before{animation:kd-ocean-glow 14s ease-in-out infinite alternate}
+.kd-hero-motion:after{animation:kd-ocean-wave-small 18s ease-in-out infinite alternate}
+.kd-hero[data-motion="paused"],.kd-hero[data-motion="paused"]:before,.kd-hero[data-motion="paused"]:after,.kd-hero[data-motion="paused"] .kd-hero-motion:before,.kd-hero[data-motion="paused"] .kd-hero-motion:after{animation-play-state:paused}
+.kd-dashboard .kd-hero[data-motion="paused"].kd-enter{animation-play-state:running,paused}
+@keyframes kd-ocean-gradient{0%{background-position:100% 0,0 100%,0 50%}100%{background-position:45% 65%,80% 35%,100% 50%}}
+@keyframes kd-ocean-ring{0%{transform:translate(0,0) scale(1)}100%{transform:translate(-72px,52px) scale(1.13)}}
+@keyframes kd-ocean-wave{0%{transform:translate(0,0) scale(1)}100%{transform:translate(100px,-32px) scale(1.1)}}
+@keyframes kd-ocean-glow{0%{transform:translate(0,0)}100%{transform:translate(-32%,30%)}}
+@keyframes kd-ocean-wave-small{0%{transform:translate(0,0) rotate(-16deg)}100%{transform:translate(14%,-40px) rotate(-9deg)}}
+@media(max-width:850px){.kd-dashboard{gap:23px}.kd-hero{padding:24px}.kd-hero-motion:before{width:100%;left:10%}}
+@media(max-width:480px){.kd-hero{padding:18px}.kd-dashboard .ks-payqr-compact{width:100%}.kd-metric{border-radius:15px}.kd-dashboard{gap:22px}}
+@media(prefers-reduced-motion:reduce){.kd-metric:hover,.kd-period:hover,.kd-chart-card:hover,.kd-hero-actions a:hover,.kd-dashboard .ks-payqr-compact:hover{transform:none!important}.kd-metric:after{display:none}}
+/* Animated Dashboard Heading */
+.kd-hero h1 {
+  background: linear-gradient(
+    100deg,
+    #67e8f9,
+    #c4b5fd,
+    #6ee7b7,
+    #f9a8d4,
+    #67e8f9
+  );
+
+  background-size: 300% 300%;
+  background-clip: text;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+
+  animation:
+    kdTextColour 6s ease infinite,
+    kdTextFloat 4s ease-in-out infinite;
+}
+
+/* Animated Revenue Amount */
+.kd-hero-aside > strong {
+  display: block;
+
+  background: linear-gradient(
+    110deg,
+    #fde047,
+    #86efac,
+    #67e8f9,
+    #fde047
+  );
+
+  background-size: 300% 300%;
+  background-clip: text;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+
+  text-shadow: none;
+  filter: drop-shadow(0 4px 12px #67e8f930);
+
+  animation:
+    kdTextColour 5s linear infinite,
+    kdTextFloat 3s ease-in-out infinite;
+}
+
+/* Revenue card floating effect */
+.kd-hero-aside {
+  animation: kdCardFloat 5s ease-in-out infinite;
+  transition: box-shadow .3s ease;
+}
+
+.kd-hero-aside:hover {
+  box-shadow: 0 15px 40px #22d3ee40;
+  animation-play-state: paused;
+}
+
+/* Moving gradient colours */
+@keyframes kdTextColour {
+  0%, 100% {
+    background-position: 0% 50%;
+  }
+
+  50% {
+    background-position: 100% 50%;
+  }
+}
+
+/* Floating text */
+@keyframes kdTextFloat {
+  0%, 100% {
+    transform: translateY(0);
+  }
+
+  50% {
+    transform: translateY(-5px);
+  }
+}
+
+/* Floating revenue card */
+@keyframes kdCardFloat {
+  0%, 100% {
+    transform: translateY(0);
+  }
+
+  50% {
+    transform: translateY(-7px);
+  }
+}
+
+/* Existing pause animation button support */
+.kd-hero[data-motion="paused"] h1,
+.kd-hero[data-motion="paused"] .kd-hero-aside,
+.kd-hero[data-motion="paused"] .kd-hero-aside > strong {
+  animation-play-state: paused;
+}
+
+/* Reduced motion support */
+@media (prefers-reduced-motion: reduce) {
+  .kd-hero h1,
+  .kd-hero-aside,
+  .kd-hero-aside > strong {
+    animation: none !important;
+  }
+}

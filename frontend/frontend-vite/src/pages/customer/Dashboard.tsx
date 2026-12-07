@@ -1,59 +1,32 @@
 import { Link } from "react-router-dom";
-import { Car, Receipt, ClipboardList } from "lucide-react";
+import { Car, Receipt, ClipboardList, Sparkles, ArrowRight, Droplets } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
+import PaymentQRCode from "../../components/PaymentQRCode";
+import "./PortalDashboard.css";
+
+const cards = [
+  { title: "Book a Service", description: "Choose the right care for your vehicle.", icon: Car, to: "/customer/book", action: "Book now", tone: "blue" },
+  { title: "My Requests", description: "Track your bookings and appointment updates.", icon: ClipboardList, to: "/customer/requests", action: "View requests", tone: "teal" },
+  { title: "My Bills", description: "View and download your invoices.", icon: Receipt, to: "/customer/bills", action: "View bills", tone: "violet" },
+];
 
 export default function Dashboard() {
   const { user } = useAuth();
-
-  const cards = [
-    {
-      title: "Book a Service",
-      description: "Choose services for your vehicle",
-      icon: Car,
-      to: "/customer/book",
-    },
-    {
-      title: "My Requests",
-      description: "Track your service requests",
-      icon: ClipboardList,
-      to: "/customer/requests",
-    },
-    {
-      title: "My Bills",
-      description: "View and download your invoices",
-      icon: Receipt,
-      to: "/customer/bills",
-    },
-  ];
-
-  return (
-    <div>
-      <div className="rounded-3xl bg-linear-to-r from-sky-700 to-sky-500 text-white p-7 md:p-12 mb-8">
-        <p className="text-sky-100">Karthikeya Speed Car Wash & Detail</p>
-
-        <h1 className="text-3xl md:text-4xl font-bold mt-3">
-          Welcome, {user?.name}!
-        </h1>
-
-        <p className="mt-3">Give your car the care it deserves.</p>
-
-        <Link
-          to="/customer/book"
-          className="inline-block mt-6 bg-white text-sky-700 px-6 py-3 rounded-xl font-semibold"
-        >
-          Book Now
-        </Link>
+  return <div className="kp-home">
+    <section className="kp-hero">
+      <div className="kp-hero-decoration" aria-hidden="true"/>
+      <div className="kp-hero-copy">
+        <span className="kp-eyebrow"><Sparkles size={15}/> KARTHIKEYA SPEED CAR WASH &amp; DETAIL</span>
+        <h1>Welcome, {user?.name || "Customer"}!</h1>
+        <p>Give your car the care it deserves. Book your next wash, track your service and manage your bills in one place.</p>
+        <div className="kp-hero-actions"><Link to="/customer/book" className="kp-primary"><Car size={19}/> Book Now <ArrowRight size={18}/></Link><PaymentQRCode compact /></div>
       </div>
-
-      <div className="grid md:grid-cols-3 gap-5">
-        {cards.map(({ title, description, icon: Icon, to }) => (
-          <Link key={to} to={to} className="card hover:border-sky-400">
-            <Icon size={32} className="text-sky-600 mb-5" />
-            <h2 className="text-xl font-bold">{title}</h2>
-            <p className="text-slate-500 mt-2">{description}</p>
-          </Link>
-        ))}
-      </div>
-    </div>
-  );
+      <div className="kp-visual" aria-hidden="true"><div className="kp-orbit kp-orbit-one"/><div className="kp-orbit kp-orbit-two"/><div className="kp-visual-badge"><Car size={74} strokeWidth={1.5}/><span className="kp-float-drop"><Droplets size={27}/></span><span className="kp-float-star"><Sparkles size={25}/></span></div><div className="kp-visual-label">WASH • DETAIL • CARE</div></div>
+    </section>
+    <section className="kp-section" aria-labelledby="customer-quick-heading">
+      <div className="kp-section-heading"><div><span>YOUR GARAGE</span><h2 id="customer-quick-heading">Quick access</h2></div><p>Manage your car care journey</p></div>
+      <div className="kp-card-grid">{cards.map(({title,description,icon:Icon,to,action,tone}) => <Link to={to} key={to} className={`kp-action-card kp-tone-${tone}`}><span className="kp-card-icon"><Icon size={25}/></span><h3>{title}</h3><p>{description}</p><span className="kp-action-link">{action}<ArrowRight size={17}/></span></Link>)}</div>
+    </section>
+    <div className="kp-info"><span className="kp-info-icon"><Sparkles size={23}/></span><div><strong>Ready for a fresh shine?</strong><p>Choose from our available services and schedule your next visit.</p></div><Link to="/customer/book">Explore services <ArrowRight size={16}/></Link></div>
+  </div>;
 }

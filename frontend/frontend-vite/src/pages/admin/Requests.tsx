@@ -15,10 +15,16 @@ import {
   Trash2,
   RefreshCw,
   Pencil,
+  ClipboardList,
+  Car,
+  UserRound,
+  ArrowUpRight,
+  Receipt,
 } from "lucide-react";
 import { toast } from "react-toastify";
 import axios from "axios";
 import { AdminRequestListAPI } from "../../services/adminRequestListAPI";
+import "./Requests.css";
 interface RequestData extends AppointmentDetails {
   request_id: number;
   customer_name: string;
@@ -421,32 +427,33 @@ export default function Requests() {
   const periodRequests = period === "today" ? todayRequests : period === "month" ? monthRequests : period === "date" ? requests.filter(req => requestDay(req.created_at) === selectedDate) : requests;
   const filteredRequests = periodRequests.filter(req => filter === "All" || (filter === "Billed" || filter === "Bill Deleted" ? req.status === filter : req.status === "Pending" && req.appointment_status === filter));
   return (
-    <div>
+    <div className="kr-requests">
       {/* Page Header */}
-      <div className="flex flex-wrap justify-between items-center gap-3 mb-6">
+      <div className="kr-hero">
         <div>
+          <span className="kr-eyebrow"><ClipboardList size={15}/> SERVICE OPERATIONS</span>
           <h1 className="page-title">
             Service Requests
           </h1>
-          <p className="text-slate-500 mt-2">
+          <p className="kr-hero-description">
             Manage appointments and generate customer invoices.
           </p>
         </div>
-        <div className="flex flex-wrap gap-2"><Link to="/admin/book" className="primary-btn flex items-center gap-2"><Plus size={18}/> Add Service Request</Link><button
-          className="secondary-btn flex gap-2 items-center"
+        <div className="kr-hero-actions"><Link to="/admin/book" className="kr-add"><Plus size={19}/> Add Service Request</Link><button
+          className="kr-refresh"
           onClick={load}
           disabled={loading}
         >
-          <RefreshCw size={18} />
+          <RefreshCw size={18} className={loading ? "kr-spin" : ""} />
           Refresh
         </button></div>
       </div>
-      <div className="grid sm:grid-cols-3 gap-4 mb-5">
-        {([{key:"today", title:"Today's Requests", count:todayRequests.length}, {key:"month", title:"This Month's Requests", count:monthRequests.length}, {key:"all", title:"All Requests", count:requests.length}] as const).map(item => <button type="button" key={item.key} onClick={() => { setPeriod(item.key); setFilter("All"); }} aria-pressed={period === item.key} className={`rounded-2xl border p-5 text-left transition-colors ${period === item.key ? "bg-sky-700 text-white border-sky-700 shadow-md" : "bg-white border-slate-200 hover:border-sky-500 text-slate-800"}`}><div className="flex items-center gap-2 text-sm font-semibold"><CalendarDays size={19}/>{item.title}</div><div className="text-3xl font-bold mt-3 tabular-nums">{loading || loadError ? "—" : item.count}</div></button>)}
+      <div className="kr-stats">
+        {([{key:"today", title:"Today's Requests", count:todayRequests.length, caption:"Received today", icon:Clock}, {key:"month", title:"This Month's Requests", count:monthRequests.length, caption:"Current calendar month", icon:CalendarDays}, {key:"all", title:"All Requests", count:requests.length, caption:"All received dates", icon:ClipboardList}] as const).map(({icon: Icon, ...item}) => <button type="button" key={item.key} onClick={() => { setPeriod(item.key); setFilter("All"); }} aria-pressed={period === item.key} className={`kr-stat ${period === item.key ? "kr-stat-active" : ""}`}><span className="kr-stat-icon"><Icon size={21}/></span><ArrowUpRight size={18} className="kr-stat-arrow"/><span className="kr-stat-label">{item.title}</span><strong className="kr-stat-value">{loading || loadError ? "—" : item.count}</strong><small>{item.caption}</small></button>)}
       </div>
-      <div className="card flex flex-wrap items-center gap-3 mb-5"><label htmlFor="request-date" className="font-semibold">Request received date (IST)</label><input id="request-date" type="date" className="form-input w-auto" value={period === "date" ? selectedDate : period === "today" ? today : ""} onChange={e => { if (e.target.value) { setSelectedDate(e.target.value); setPeriod("date"); setFilter("All"); } else setPeriod("all"); }}/><span className="text-sm text-slate-500">{loading || loadError ? "—" : `${periodRequests.length} requests · ${filteredRequests.length} shown`}</span><p className="w-full text-xs text-slate-500">Counts include billed requests, but exclude cancelled or removed requests. Based on the date received, not appointment date.</p></div>
+      <div className="kr-filter-panel"><div className="kr-date-control"><CalendarDays size={20}/><label htmlFor="request-date" className="font-semibold">Request received date (IST)</label><input id="request-date" type="date" className="form-input w-auto" value={period === "date" ? selectedDate : period === "today" ? today : ""} onChange={e => { if (e.target.value) { setSelectedDate(e.target.value); setPeriod("date"); setFilter("All"); } else setPeriod("all"); }}/><span className="kr-result-count">{loading || loadError ? "—" : `${periodRequests.length} requests · ${filteredRequests.length} shown`}</span></div><p className="kr-filter-note">Counts include billed requests, but exclude cancelled or removed requests. Based on the date received, not appointment date.</p></div>
       {/* Filters */}
-      <div className="flex flex-wrap gap-2 mb-6">
+      <div className="kr-filters" aria-label="Appointment status filters">
         {[
           "All",
           "Pending",
@@ -458,31 +465,31 @@ export default function Requests() {
         ].map((item) => (
           <button
             key={item}
+            type="button"
+            aria-pressed={filter === item}
             onClick={() => setFilter(item)}
-            className={`px-4 py-2 rounded-xl text-sm font-semibold ${
+            className={`kr-filter ${
               filter === item
-                ? "bg-sky-600 text-white"
-                : "bg-white border border-slate-200"
+                ? "kr-filter-active"
+                : ""
             }`}
           >
             {item}
           </button>
         ))}
       </div>
-      {loading && <p>Loading requests...</p>}
+      {loading && <div className="kr-empty"><RefreshCw size={26} className="kr-spin"/><p>Loading requests...</p></div>}
       {!loading && loadError && (
-        <p className="text-red-600">
+        <p className="kr-error">
           Unable to load requests. Please refresh.
         </p>
       )}
       {/* Request Cards */}
-      <div className="grid xl:grid-cols-2 gap-5">
+      <div className="kr-request-list">
         {!loading && !loadError && filteredRequests.map((req) => (
-          <div key={req.request_id} className="card">
-            <div className="flex flex-wrap justify-between gap-3">
-              <h2 className="text-xl font-bold">
-                {req.customer_name}
-              </h2>
+          <article key={req.request_id} className="kr-request-card" data-state={req.status === "Pending" ? req.appointment_status : req.status}>
+            <div className="kr-card-header">
+              <div className="kr-customer"><span className="kr-avatar"><UserRound size={23}/></span><div><small>REQUEST #{req.request_id}</small><h2>{req.customer_name || "Walk-in Customer"}</h2></div></div>
               <span className={`px-3 py-1 rounded-full text-xs font-semibold ${
                 statusClass(req.appointment_status)
               }`}>
@@ -491,19 +498,22 @@ export default function Requests() {
                   : req.appointment_status}
               </span>
             </div>
-            <p className="text-slate-500">
+            <p className="kr-contact">
               {[req.mobile, req.village].filter(Boolean).join(" · ")}
             </p>
-            <p className="text-xs font-semibold mt-2 text-sky-700">{req.booking_source === "Management" || req.booking_source === "Admin" ? `Walk-in · Booked by ${req.booked_by_name || req.booking_source}` : "Customer booking"}</p>
-            <p className="font-semibold mt-4">
+            <p className="kr-source">{req.booking_source === "Management" || req.booking_source === "Admin" ? `Walk-in · Booked by ${req.booked_by_name || req.booking_source}` : "Customer booking"}</p>
+            <div className="kr-vehicle"><span className="kr-vehicle-icon"><Car size={23}/></span><div>
+            <p className="kr-vehicle-make">
               {req.vehicle_type || "Car"} Make: {req.car_make || req.car_name}
             </p>
-            <p>{req.vehicle_type || "Car"} Number: {req.car_number}</p>
+            <p className="kr-vehicle-number">{req.vehicle_type || "Car"} Number: <strong>{req.car_number}</strong></p>
             <p className="text-xs text-slate-500 mt-2">Received: {formatDate(requestDay(req.created_at) || null)}</p>
             {req.status !== "Pending" && <p className="text-sm font-semibold mt-2 text-sky-700">{req.status}{req.invoice_number ? ` · ${req.invoice_number}` : ""}</p>}
             {req.status === "Pending" && <button type="button" className="text-sky-700 font-semibold text-sm inline-flex items-center gap-1 mt-2" disabled={loading || correcting} onClick={() => { setVehicleTarget(req); setCorrectedNumber(req.car_number || ""); }}><Pencil size={16}/> Edit Vehicle Number</button>}
+            </div></div>
             {/* Appointment Details */}
-            <div className="bg-slate-50 p-4 rounded-xl mt-5 space-y-3">
+            <div className="kr-appointment space-y-3">
+              <span className="kr-section-label">APPOINTMENT</span>
               <div className="flex items-center gap-2">
                 <CalendarDays
                   size={19}
@@ -553,11 +563,12 @@ export default function Requests() {
               )}
             </div>
             {/* Services and Price */}
-            <ul className="my-5 space-y-3">
+            <div className="kr-section-label kr-services-title"><Receipt size={16}/> SELECTED SERVICES</div>
+            <ul className="kr-services">
               {req.services.map((service) => (
                 <li
                   key={service.service_id}
-                  className="flex justify-between gap-3 text-slate-600"
+                  className="kr-service-row"
                 >
                   <span>{service.service_name}</span>
                   <span className="font-semibold text-sky-700">
@@ -569,7 +580,7 @@ export default function Requests() {
               ))}
             </ul>
             {/* Appointment Actions */}
-            <div className="flex flex-wrap gap-3">
+            <div className="kr-card-actions">
               {req.status === "Pending" && req.appointment_status === "Pending" && (
                 <>
                   <button
@@ -622,13 +633,13 @@ export default function Requests() {
               {req.can_cancel && <button type="button" className="rounded-xl px-4 py-3 border border-red-200 text-red-700 font-semibold hover:bg-red-50 disabled:opacity-50" disabled={loading || loadError || cancelling || confirmingId !== null || openingId !== null} onClick={() => { setCancelTarget(req); setCancelReason(""); }}>Cancel Request</button>}
               <button type="button" className="rounded-xl px-4 py-3 border border-red-200 text-red-700 font-semibold hover:bg-red-50 disabled:opacity-50 inline-flex items-center gap-2" disabled={loading || loadError || removingId !== null || cancelling || confirmingId !== null || openingId !== null || correcting || saving || appointmentSaving} onClick={() => removeRequest(req)}><Trash2 size={16}/>{removingId === req.request_id ? "Removing..." : "Delete Request"}</button>
             </div>
-          </div>
+          </article>
         ))}
       </div>
       {!loading &&
         !loadError &&
         filteredRequests.length === 0 && (
-          <p>No service requests found.</p>
+          <div className="kr-empty"><ClipboardList size={34}/><h3>No service requests found</h3><p>Choose a different date or status to see more requests.</p></div>
         )}
       {cancelTarget && <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4"><div role="dialog" aria-modal="true" aria-label="Cancel service request" className="bg-white rounded-2xl p-6 w-full max-w-md"><h2 className="text-xl font-bold">Cancel Service Request?</h2><p className="text-slate-600 mt-3">{cancelTarget.customer_name} · {cancelTarget.car_number}. This releases the appointment slot and removes this request from active requests.</p><label className="field-label mt-4" htmlFor="cancel-reason">Reason (optional)</label><textarea id="cancel-reason" className="form-input" maxLength={250} rows={3} placeholder="E.g. Customer did not arrive" value={cancelReason} disabled={cancelling} onChange={e => setCancelReason(e.target.value)}/><div className="flex gap-3 mt-5"><button className="bg-red-600 text-white rounded-xl px-4 py-3 font-semibold disabled:opacity-50" disabled={cancelling} onClick={cancel}>{cancelling ? "Cancelling..." : "Confirm Cancellation"}</button><button className="secondary-btn" disabled={cancelling} onClick={() => setCancelTarget(null)}>Keep Request</button></div></div></div>}
       {/* ======================================

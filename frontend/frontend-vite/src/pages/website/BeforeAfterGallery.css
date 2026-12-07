@@ -13,3 +13,17 @@
 @keyframes ks-ba-enter{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
 @media(max-width:760px){.ks-ba-grid{grid-template-columns:1fr;gap:16px}.ks-ba-caption{padding:15px}.ks-ba-pair figcaption{top:7px;left:7px;padding:4px 7px;font-size:10px}}
 @media(prefers-reduced-motion:reduce){.ks-ba-card,.ks-ba-pair img{animation:none!important;transition:none!important}}
+
+.ks-ba-card{border:1px solid #d4e7f4;border-radius:24px;box-shadow:0 12px 32px #12385b12}
+.ks-ba-card.ks-reveal-ready{animation:none}
+.ks-ba-card.ks-reveal-ready.ks-in-view:hover{transform:translateY(-6px)}
+.ks-ba-pair{gap:5px;padding:10px;background:#f0f6fb}
+.ks-ba-pair figure{border-radius:14px}
+.ks-ba-pair figure::after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 30%,#ffffff35 50%,transparent 70%);transform:translateX(-110%);pointer-events:none;transition:transform .65s}
+.ks-ba-pair figure:hover::after{transform:translateX(110%)}
+.ks-ba-caption{padding:22px}
+.ks-ba-caption h3{color:#102642}
+.ks-ba-control:not(:disabled):hover{background:#075c99;color:white}
+.ks-ba-empty{background:linear-gradient(135deg,#fff,#eef8ff);border-color:#bedbea}
+.ks-ba-empty svg{padding:8px;width:52px;height:52px;border-radius:16px;background:#dff4ff}
+@media(max-width:760px){.ks-ba-pair{padding:6px;gap:4px}.ks-ba-caption{padding:16px}}

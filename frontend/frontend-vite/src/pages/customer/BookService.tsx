@@ -2,12 +2,13 @@ import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
-import { Car, CalendarDays, Clock, CheckCircle2, IndianRupee } from "lucide-react";
+import { Car, CalendarDays, Clock, CheckCircle2, IndianRupee, Sparkles, ArrowRight, Droplets } from "lucide-react";
 import axios from "axios";
 import { ServiceAPI, RequestAPI } from "../../services/api";
 import type { VehicleType } from "../../services/api";
 import type { Service } from "../../types";
 import { useAuth } from "../../context/AuthContext";
+import "./PortalServicePages.css";
 
 // Native date inputs follow the browser locale; use a fixed DD/MM/YYYY field.
 const formatDateInput = (value: string) => {
@@ -81,10 +82,11 @@ export default function BookService() {
     finally { setLoading(false); }
   };
 
-  return <div className="space-y-6">
-    <div><h1 className="page-title">{isStaff ? "Book Walk-in Customer Service" : "Book Car Wash Service"}</h1><p className="text-slate-500 mt-2">{isStaff ? "Enter the actual customer's details and services." : "Choose your services and optional appointment time."}</p>{isAdmin && <button type="button" className="secondary-btn mt-3" onClick={() => navigate("/admin/requests")}>Back to Requests</button>}</div>
-    <form onSubmit={submit} className="card space-y-7">
-      <div className="flex items-center gap-3"><div className="bg-sky-100 p-3 rounded-xl text-sky-600"><Car size={24}/></div><h2 className="text-xl font-bold">Vehicle Information</h2></div>
+  return <div className="ksp-page">
+    <header className="ksp-hero"><div className="ksp-hero-content"><span className="ksp-kicker"><Sparkles size={15}/> SERVICE BOOKING</span><h1>{isStaff ? "Book Walk-in Customer Service" : "Book Car Wash Service"}</h1><p>{isStaff ? "Enter the actual customer's details and services." : "Choose your services and optional appointment time."}</p>{isAdmin && <button type="button" className="ksp-hero-button" onClick={() => navigate("/admin/requests")}>Back to Requests</button>}</div><span className="ksp-hero-icon" aria-hidden="true"><Car size={58}/><Droplets size={25} className="ksp-sparkle"/></span></header>
+    <div className="ksp-steps"><span><strong>01</strong> Vehicle details</span><span><strong>02</strong> Appointment</span><span><strong>03</strong> Select services</span></div>
+    <form onSubmit={submit} className="ksp-form space-y-7">
+      <div className="ksp-section-title"><div className="ksp-icon"><Car size={24}/></div><div><small>STEP 01</small><h2 className="text-xl font-bold">Vehicle Information</h2></div></div>
       <div className="grid md:grid-cols-2 gap-5">
         <div><label className="field-label" htmlFor="booking-name">Customer Name (Optional)</label><input id="booking-name" className="form-input" placeholder="Enter customer name" maxLength={100} value={customerName} onChange={e => setCustomerName(e.target.value)} autoComplete="off" disabled={loading}/></div>
         <div><label className="field-label" htmlFor="booking-mobile">Mobile Number (Optional)</label><input id="booking-mobile" className="form-input" type="tel" inputMode="numeric" placeholder="Enter mobile number" maxLength={10} pattern="[6-9][0-9]{9}" value={mobile} onChange={e => setMobile(e.target.value)} autoComplete="off" disabled={loading}/></div>
@@ -94,20 +96,20 @@ export default function BookService() {
         {isStaff && <div className="md:col-span-2"><label className="field-label" htmlFor="booking-village">Village / City (Optional)</label><input id="booking-village" className="form-input" placeholder="Enter customer's village or city" value={village} maxLength={150} onChange={e => setVillage(e.target.value)} disabled={loading}/></div>}
       </div>
       <div className="border-t border-slate-200"/>
-      <div className="flex items-center gap-3"><div className="bg-sky-100 text-sky-600 p-3 rounded-xl"><CalendarDays size={24}/></div><div><h2 className="text-xl font-bold">Appointment Schedule (Optional)</h2><p className="text-sm text-slate-500">Date and time are independently optional.</p></div></div>
+      <div className="ksp-section-title"><div className="ksp-icon"><CalendarDays size={24}/></div><div><small>STEP 02</small><h2 className="text-xl font-bold">Appointment Schedule (Optional)</h2><p className="text-sm text-slate-500">Date and time are independently optional.</p></div></div>
       <div className="grid md:grid-cols-2 gap-5">
         <div><label htmlFor="appointment-date" className="field-label">Appointment Date (Optional)</label><input id="appointment-date" type="text" inputMode="numeric" placeholder="DD/MM/YYYY" maxLength={10} className="form-input" value={appointmentDate} onChange={e => setAppointmentDate(formatDateInput(e.target.value))} disabled={loading}/></div>
         <div><label htmlFor="start-time" className="field-label">Preferred Start Time (Optional)</label><input id="start-time" type="time" className="form-input" value={startTime} onChange={e => setStartTime(e.target.value)} disabled={loading}/></div>
       </div>
       <div className="flex items-start gap-3 bg-amber-50 border border-amber-200 rounded-xl p-4 text-sm text-amber-800"><Clock size={20} className="shrink-0"/><p>You can enter any valid date and time, or leave either field empty. All requests are sent to the admin. Complete appointment slots are subject to admin approval. All times are in IST.</p></div>
       <div className="border-t border-slate-200"/>
-      <div className="flex justify-between items-center gap-3"><h2 className="text-xl font-bold">Select Services</h2><span className="badge">{selected.length} Selected</span></div>
+      <div className="flex justify-between items-center gap-3 flex-wrap"><div className="ksp-section-title"><div className="ksp-icon"><Droplets size={24}/></div><div><small>STEP 03</small><h2 className="text-xl font-bold">Select Services</h2></div></div><span className="ksp-count">{selected.length} Selected</span></div>
       {servicesLoading ? <p>Loading services...</p> : loadError ? <div><p className="text-red-600">Unable to load services.</p><button type="button" className="secondary-btn mt-3" onClick={loadServices}>Retry</button></div> : <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-4">
-        {services.map(service => { const isSelected = selected.includes(service.id); return <label key={service.id} className={`flex items-start gap-3 border p-4 rounded-xl cursor-pointer ${isSelected ? "bg-sky-50 border-sky-500" : "border-slate-200 hover:border-sky-300"}`}><input type="checkbox" checked={isSelected} onChange={() => toggleService(service.id)} disabled={loading} className="accent-sky-600 w-5 h-5 mt-1 shrink-0"/><div className="flex-1"><p className="font-semibold">{service.service_name}</p>{service.description && <p className="text-xs text-slate-500 mt-1">{service.description}</p>}<p className="text-sky-700 font-bold text-sm mt-2">{service.price !== null ? `From ${formatPrice(service.price)}` : "Contact for Price"}</p></div>{isSelected && <CheckCircle2 size={18} className="text-sky-600 shrink-0"/>}</label>; })}
+        {services.map(service => { const isSelected = selected.includes(service.id); return <label key={service.id} className={`ksp-service-option ${isSelected ? "ksp-service-selected" : ""}`}><input type="checkbox" checked={isSelected} onChange={() => toggleService(service.id)} disabled={loading} className="accent-sky-600 w-5 h-5 mt-1 shrink-0"/><div className="flex-1 min-w-0"><p className="font-semibold">{service.service_name}</p>{service.description && <p className="text-xs text-slate-500 mt-1">{service.description}</p>}<p className="text-sky-700 font-bold text-sm mt-2">{service.price !== null ? `From ${formatPrice(service.price)}` : "Contact for Price"}</p></div>{isSelected && <CheckCircle2 size={18} className="text-sky-600 shrink-0"/>}</label>; })}
       </div>}
       {!servicesLoading && !loadError && services.length === 0 && <p>No services currently available.</p>}
       {selected.length > 0 && <div className="bg-sky-50 border border-sky-200 rounded-2xl p-5"><h2 className="font-bold text-lg flex items-center gap-2"><IndianRupee size={20}/> Booking Summary</h2><div className="space-y-3 mt-4">{selectedServices.map(service => <div key={service.id} className="flex justify-between gap-4 text-sm"><span>{service.service_name}</span><span className="font-semibold">{service.price !== null ? formatPrice(service.price) : "On request"}</span></div>)}</div><div className="border-t border-sky-200 mt-4 pt-4 flex justify-between gap-3"><span className="font-bold">{hasUnpricedServices ? "Known Price Subtotal" : "Estimated Total"}</span><span className="text-xl font-bold text-sky-700">{formatPrice(estimatedTotal)}</span></div><p className="text-xs text-slate-500 mt-3">Final service charges will be confirmed by the administrator.</p></div>}
-      <button type="submit" disabled={loading || servicesLoading || loadError || selected.length === 0} className="primary-btn w-full sm:w-auto">{loading ? "Submitting..." : "Submit Service Request"}</button>
+      <button type="submit" disabled={loading || servicesLoading || loadError || selected.length === 0} className="ksp-submit">{loading ? "Submitting..." : "Submit Service Request"}<ArrowRight size={19}/></button>
     </form>
   </div>;
 }

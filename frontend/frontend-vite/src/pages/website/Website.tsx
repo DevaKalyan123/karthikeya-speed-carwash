@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { Car, Sparkles, Droplets, ShieldCheck, Clock, Phone, MapPin, Menu, X, ChevronLeft, ChevronRight, ChevronDown, LogIn, Navigation, Pause, Play } from "lucide-react";
+import { Car, Sparkles, Droplets, ShieldCheck, Clock, Phone, MapPin, Menu, X, ChevronLeft, ChevronRight, ChevronDown, LogIn, Navigation, Pause, Play, ArrowUpRight, ArrowRight, Camera } from "lucide-react";
 import { ServiceAPI } from "../../services/api";
 import { useAuth } from "../../context/AuthContext";
 import type { Service } from "../../types";
@@ -90,7 +90,7 @@ function useCarousel(length: number, interval: number) {
 }
 
 function Heading({ label, children }: { label: string; children: string }) {
-  return <div className="ks-heading" data-reveal><span>{label}</span><h2>{children}</h2><div className="ks-heading-line" /></div>;
+  return <div className="ks-heading" data-reveal="zoom"><span>{label}</span><h2>{children}</h2><div className="ks-heading-line" /></div>;
 }
 
 export default function Website() {
@@ -125,12 +125,16 @@ export default function Website() {
         observer.unobserve(entry.target);
       }
     }, { threshold: 0.12 });
-    el.querySelectorAll("[data-reveal]:not(.ks-in-view)").forEach(node => {
+    const discover = () => el.querySelectorAll("[data-reveal]:not(.ks-in-view)").forEach(node => {
+      if (node.classList.contains("ks-reveal-ready")) return;
       node.classList.add("ks-reveal-ready");
       observer.observe(node);
     });
-    return () => observer.disconnect();
-  }, [services]);
+    discover();
+    const changes = new MutationObserver(discover);
+    changes.observe(el, { childList: true, subtree: true });
+    return () => { changes.disconnect(); observer.disconnect(); el.querySelectorAll(".ks-reveal-ready:not(.ks-in-view)").forEach(node => node.classList.remove("ks-reveal-ready")); };
+  }, []);
 
   useEffect(() => {
     if (preview === null) return;
@@ -149,6 +153,7 @@ export default function Website() {
     <section id="home" className="ks-hero" onFocus={() => hero.setFocused(true)} onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) hero.setFocused(false); }}>
       <div className="ks-hero-images" aria-hidden="true">{heroSlides.map((slide, i) => <div key={slide.title} className={"ks-hero-slide " + (hero.index === i ? "active" : "")} style={{ backgroundImage: "url(" + slide.image + ")" }} />)}</div>
       <div className="ks-overlay" />
+      <div className="ks-hero-glow" aria-hidden="true" />
       <header className="ks-header">
         <a href="#home" className="ks-logo"><img src={logo} alt={shop} /></a>
         <button type="button" className="ks-menu-button" aria-label="Toggle navigation" aria-expanded={menuOpen} onClick={() => setMenuOpen(v => !v)}>{menuOpen ? <X /> : <Menu />}</button>
@@ -156,11 +161,11 @@ export default function Website() {
       </header>
       <div className="ks-hero-content">
         <div className="ks-hero-copy" key={hero.index}>
-          <p className="ks-eyebrow">PROFESSIONAL VEHICLE CARE IN VIJAYAWADA</p>
+          <p className="ks-eyebrow"><Sparkles size={16}/> PROFESSIONAL VEHICLE CARE IN VIJAYAWADA</p>
           <h1>{heroSlides[hero.index].title}<span>{heroSlides[hero.index].accent}</span></h1>
           <p>{heroSlides[hero.index].text} Experience professional car washing and detailing at Karthikeya Speed Car Wash.</p>
         </div>
-        <div className="ks-buttons"><Link to={bookPath} className="ks-btn">Book Your Wash</Link><a href="#services" className="ks-btn-outline">Explore Services</a></div>
+        <div className="ks-buttons"><Link to={bookPath} className="ks-btn"><Car size={20}/> Book Your Wash <ArrowUpRight size={18}/></Link><a href="#services" className="ks-btn-outline">Explore Services <ArrowRight size={18}/></a></div>
       </div>
       <div className="ks-hero-controls">
         <button aria-label="Previous banner" onClick={() => hero.move(-1)}><ChevronLeft /></button>
@@ -175,15 +180,15 @@ export default function Website() {
       <Heading label="WELCOME TO KARTHIKEYA">QUALITY, CONVENIENCE AND CARE</Heading>
       <div className="ks-about-grid"><p data-reveal="left">At {shop}, we provide professional cleaning and detailing services for your vehicle. Our focus is on quality service and a fresh, clean driving experience.</p><p data-reveal="right">Whether you need an exterior wash, interior cleaning or complete detailing, our service centre in Vijayawada is here to help. Book your preferred services online and manage your bookings with ease.</p></div>
       <div className="ks-centre" data-reveal><a href="#contact" className="ks-btn">Visit Our Service Centre</a></div>
-      <div className="ks-benefits" data-reveal>{[{ icon: Droplets, label: "Exterior wash" }, { icon: Sparkles, label: "Detailing options" }, { icon: ShieldCheck, label: "Professional care" }].map(({ icon: Icon, label }) => <div key={label}><Icon size={26} /><span>{label}</span></div>)}</div>
+      <div className="ks-benefits" data-reveal="zoom">{[{ icon: Droplets, label: "Exterior wash" }, { icon: Sparkles, label: "Detailing options" }, { icon: ShieldCheck, label: "Professional care" }].map(({ icon: Icon, label }) => <div key={label}><Icon size={26} /><span>{label}</span></div>)}</div>
     </section>
 
     <section className="ks-section ks-light" aria-label="Vehicle carousel">
       <Heading label="CARE FOR EVERY VEHICLE">CHOOSE YOUR VEHICLE</Heading>
-      <div className="ks-carousel" data-reveal onMouseEnter={() => vehicle.setHover(true)} onMouseLeave={() => vehicle.setHover(false)} onFocus={() => vehicle.setFocused(true)} onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) vehicle.setFocused(false); }}>
+      <div className="ks-carousel" data-reveal="zoom" onMouseEnter={() => vehicle.setHover(true)} onMouseLeave={() => vehicle.setHover(false)} onFocus={() => vehicle.setFocused(true)} onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) vehicle.setFocused(false); }}>
         <button className="ks-carousel-button" aria-label="Previous vehicle" onClick={() => vehicle.move(-1)}><ChevronLeft /></button>
         <div className="ks-vehicle-window"><div className="ks-vehicle-track" style={{ transform: "translateX(-" + vehicle.index * 100 + "%)" }}>
-          {vehicles.map((v, i) => <article className="ks-vehicle-card" key={v.name} aria-hidden={i !== vehicle.index}>
+          {vehicles.map((v, i) => <article className={"ks-vehicle-card " + (i === vehicle.index ? "ks-vehicle-active" : "")} key={v.name} aria-hidden={i !== vehicle.index}>
             <h3>{v.name}</h3><img src={v.image} alt={v.name + " vehicle illustration"} loading="lazy" /><p>{v.text}</p>
             <div className="ks-vehicle-features"><span><Droplets /> Exterior cleaning</span><span><Sparkles /> Detailing options</span><span><Car /> Interior care</span><span><ShieldCheck /> Professional service</span></div>
             <a href="#services" tabIndex={i === vehicle.index ? 0 : -1} className="ks-btn">View Service Prices</a>
@@ -210,27 +215,27 @@ export default function Website() {
       <p className="ks-centre ks-muted">Choose the services that suit your vehicle. Prices are shown in Indian rupees.</p>
       {loading && <p className="ks-centre">Loading services...</p>}
       {!loading && (serviceError || !services.length) && <p className="ks-centre">Please call us for current services and prices. <a href={tel}>092679 23927</a></p>}
-      <div className="ks-service-grid">{services.map((s, i) => <article className="ks-service-card" data-reveal key={s.id} style={{ transitionDelay: Math.min(i % 3, 2) * 80 + "ms" }}><img src={servicePhoto(s.service_name)} alt="" loading="lazy" /><div className="ks-service-body"><h3>{s.service_name}</h3><p>{s.description || "Professional care for your vehicle."}</p><strong>{s.price == null ? "Contact for price" : "From " + price(s.price)}</strong><Link to={bookPath}>Book Service</Link></div></article>)}</div>
+      <div className="ks-service-grid">{services.map((s, i) => <article className="ks-service-card" data-reveal={i % 3 === 0 ? "left" : i % 3 === 1 ? "zoom" : "right"} key={s.id} style={{ transitionDelay: Math.min(i % 3, 2) * 80 + "ms" }}><div className="ks-service-media"><img src={servicePhoto(s.service_name)} alt="" loading="lazy" /><span className="ks-service-tag"><Sparkles size={14}/> Car care</span></div><div className="ks-service-body"><h3>{s.service_name}</h3><p>{s.description || "Professional care for your vehicle."}</p><strong>{s.price == null ? "Contact for price" : "From " + price(s.price)}</strong><Link to={bookPath}>Book Service <ArrowUpRight size={17}/></Link></div></article>)}</div>
     </section>
 
-    <section className="ks-book-banner" style={{ backgroundImage: "url(" + heroWash + ")" }}><div className="ks-overlay" /><div className="ks-book-content" data-reveal><h2>READY FOR A FRESH SHINE?</h2><p>Book your car wash today at Karthikeya Speed Car Wash.</p><Link to={bookPath} className="ks-btn">Book Now</Link></div></section>
+    <section className="ks-book-banner" style={{ backgroundImage: "url(" + heroWash + ")" }}><div className="ks-overlay" /><div className="ks-book-content" data-reveal="zoom"><span className="ks-book-badge"><Sparkles size={19}/> GIVE YOUR VEHICLE THE CARE IT DESERVES</span><h2>READY FOR A FRESH SHINE?</h2><p>Book your car wash today at Karthikeya Speed Car Wash.</p><Link to={bookPath} className="ks-btn">Book Now</Link></div></section>
 
     <section id="gallery" className="ks-section">
       <Heading label="REAL PHOTOS FROM OUR WORKSHOP">OUR GALLERY</Heading>
-      <div className="ks-gallery-grid">{gallery.map((photo, i) => <button className="ks-gallery-item" data-reveal key={photo.name} onClick={e => { lastPhoto.current = e.currentTarget; setPreview(i); }} aria-label={"View " + photo.name}><img src={photo.image} alt={photo.name} loading="lazy" /><span>{photo.name}</span></button>)}</div>
+      <div className="ks-gallery-grid">{gallery.map((photo, i) => <button className="ks-gallery-item" data-reveal="zoom" key={photo.name} onClick={e => { lastPhoto.current = e.currentTarget; setPreview(i); }} aria-label={"View " + photo.name}><img src={photo.image} alt={photo.name} loading="lazy" /><span>{photo.name} <Camera size={17}/></span></button>)}</div>
     </section>
 
     <BeforeAfterGallery />
     <section id="contact" className="ks-section ks-light">
       <Heading label="VISIT US TODAY">OUR LOCATION</Heading>
-      <div className="ks-contact-grid" data-reveal>
-        <div className="ks-contact-card"><MapPin size={40} /><h2>{shop}</h2><p>{address}</p><a href={tel}><Phone size={18} />092679 23927</a><a href={directions} target="_blank" rel="noopener noreferrer" className="ks-btn"><Navigation size={18} />Get Directions</a></div>
-        <iframe className="ks-map" title="Karthikeya Speed Car Wash location" src={"https://maps.google.com/maps?q=" + mapQuery + "&z=16&output=embed"} loading="lazy" allowFullScreen />
-        <div className="ks-hours"><Clock size={42} /><h2>OPENING HOURS</h2><p>Closing time</p><strong>8:00 PM</strong><p>Call our service centre to confirm today's opening hours.</p><a href={tel} className="ks-btn-outline">Call Now</a></div>
+      <div className="ks-contact-grid">
+        <div className="ks-contact-card" data-reveal="left"><MapPin size={40} /><h2>{shop}</h2><p>{address}</p><a href={tel}><Phone size={18} />092679 23927</a><a href={directions} target="_blank" rel="noopener noreferrer" className="ks-btn"><Navigation size={18} />Get Directions</a></div>
+        <iframe className="ks-map" data-reveal="zoom" title="Karthikeya Speed Car Wash location" src={"https://maps.google.com/maps?q=" + mapQuery + "&z=16&output=embed"} loading="lazy" allowFullScreen />
+        <div className="ks-hours" data-reveal="right"><Clock size={42} /><h2>OPENING HOURS</h2><strong>9:00 AM</strong><p>Closing time</p><strong>8:00 PM</strong><p>Call our service centre to confirm today's opening hours.</p><a href={tel} className="ks-btn-outline">Call Now</a></div>
       </div>
     </section>
 
-    <footer className="ks-footer"><div className="ks-footer-grid"><div><img className="ks-footer-logo" src={logo} alt={shop} /><p>Professional car wash and detailing services in Vijayawada.</p><a href={tel}>+91 92679 23927</a></div><div><h3>QUICK LINKS</h3>{nav.map(item => <a key={item.href} href={item.href}>{item.name}</a>)}<Link to={dashboardPath}>{user ? "Dashboard" : "Login"}</Link>{!user && <Link to="/register">Register</Link>}</div><div><h3>CONTACT INFORMATION</h3><p>{address}</p><p>Closing time: 8:00 PM</p><a href={directions} target="_blank" rel="noopener noreferrer">Get directions</a></div></div><div className="ks-copyright">© {new Date().getFullYear()} {shop}. All rights reserved.</div></footer>
+    <footer className="ks-footer"><div className="ks-footer-grid"><div data-reveal="left"><img className="ks-footer-logo" src={logo} alt={shop} /><p>Professional car wash and detailing services in Vijayawada.</p><a href={tel}>+91 92679 23927</a></div><div data-reveal="zoom"><h3>QUICK LINKS</h3>{nav.map(item => <a key={item.href} href={item.href}>{item.name}</a>)}<Link to={dashboardPath}>{user ? "Dashboard" : "Login"}</Link>{!user && <Link to="/register">Register</Link>}</div><div data-reveal="right"><h3>CONTACT INFORMATION</h3><p>{address}</p><p>Closing time: 8:00 PM</p><a href={directions} target="_blank" rel="noopener noreferrer">Get directions</a></div></div><div className="ks-copyright">© {new Date().getFullYear()} {shop}. All rights reserved.</div></footer>
     <a className="ks-floating-call" href={tel} aria-label="Call Karthikeya Speed Car Wash"><Phone size={25} /></a>
     {preview !== null && <div className="ks-preview" role="dialog" aria-modal="true" aria-label="Shop photo preview" onClick={closeGallery}><button ref={closePreview} className="ks-preview-close" aria-label="Close image preview" onClick={closeGallery}><X size={30} /></button><button className="ks-preview-prev" aria-label="Previous photo" onClick={e => { e.stopPropagation(); setPreview((preview - 1 + gallery.length) % gallery.length); }}><ChevronLeft /></button><img src={gallery[preview].image} alt={gallery[preview].name} onClick={e => e.stopPropagation()} /><button className="ks-preview-next" aria-label="Next photo" onClick={e => { e.stopPropagation(); setPreview((preview + 1) % gallery.length); }}><ChevronRight /></button></div>}
   </div>;
