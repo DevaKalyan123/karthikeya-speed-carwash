@@ -23,6 +23,7 @@ from app.models.invoice import Invoice
 from app.models.appointment_slot import AppointmentSlot
 from app.models.manual_visit import ManualVisit
 from app.models.service import Service
+from app.models.request_item import RequestItem
 
 from app.utils.appointment_utils import (
     validate_slot,
@@ -281,12 +282,136 @@ def correct_request_vehicle_number(request_id):
         return jsonify({"success": False, "message": "Vehicle number already exists"}), 409
 
 
+@admin_bp.route("/booking-services", methods=["GET"])
+@admin_required
+def get_booking_service_options():
+    services = Service.query.filter_by(is_active=True).order_by(Service.service_name).all()
+    return jsonify({"success": True, "data": [
+        {"id": service.id, "name": service.service_name,
+         "price": str(service.price) if service.price is not None else None}
+        for service in services
+    ]})
+
+
+@admin_bp.route("/requests/<int:request_id>/details", methods=["PUT"])
+@admin_required
+def edit_booking_details(request_id):
+    data = request.get_json(silent=True)
+    fields = ("customer_name", "mobile", "car_make", "car_number")
+    if not isinstance(data, dict) or any(not isinstance(data.get(key), str) for key in fields):
+        return booking_error("Enter the booking details")
+    name, mobile, make, number = (data[key].strip() for key in fields)
+    number = re.sub(r"\s+", "", number).upper()
+    if not name or len(name) > 100 or not make or len(make) > 100:
+        return booking_error("Enter a customer name and vehicle make of up to 100 characters")
+    if mobile and not re.fullmatch(r"[6-9][0-9]{9}", mobile):
+        return booking_error("Enter a valid 10-digit mobile number")
+    if not re.fullmatch(r"[A-Z0-9-]{1,20}", number):
+        return booking_error("Enter a valid vehicle number")
+
+    req = ServiceRequest.query.filter_by(id=request_id).with_for_update().first()
+    if req is None:
+        return booking_error("Request not found", 404)
+    if req.admin_hidden_at is not None or req.status != "Pending" or req.invoice is not None:
+        return booking_error("Only active, pending, unbilled requests can be edited", 409)
+    try:
+        if number != req.vehicle.car_number:
+            vehicle = Vehicle.query.filter_by(customer_id=req.customer_id, car_number=number).first()
+            if vehicle is None:
+                vehicle = Vehicle(customer_id=req.customer_id, car_number=number,
+                                  car_name=make, vehicle_type=req.vehicle.vehicle_type)
+                db.session.add(vehicle)
+            if vehicle.vehicle_type != req.vehicle.vehicle_type:
+                return booking_error("The corrected vehicle number belongs to a different vehicle type", 409)
+            req.vehicle = vehicle
+
+        req.booking_name = name
+        req.booking_mobile = mobile
+        req.booking_car_make = make
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        return booking_error("Vehicle number could not be saved. Refresh and try again.", 409)
+    return jsonify({"success": True, "message": "Request details saved", "data": serialize_request(req)})
+
+
+def booking_error(message, status=400):
+    return jsonify({"success": False, "message": message}), status
+
+
+@admin_bp.route("/requests/<int:request_id>/services", methods=["POST"])
+@admin_required
+def add_service_to_request(request_id):
+    req = ServiceRequest.query.filter_by(id=request_id).with_for_update().first()
+    if req is None:
+        return booking_error("Request not found", 404)
+    if req.admin_hidden_at is not None or req.status != "Pending" or req.invoice is not None:
+        return booking_error("Only active, pending, unbilled requests can be edited", 409)
+    return append_booking_service(req)
+
+
+@admin_bp.route("/invoices/<int:invoice_id>/services", methods=["POST"])
+@admin_required
+def add_service_to_invoice(invoice_id):
+    invoice = Invoice.query.filter_by(id=invoice_id).with_for_update().first()
+    if invoice is None or invoice.deleted_at is not None:
+        return booking_error("Active invoice not found", 404)
+    if (invoice.payment_status != "Unpaid" or invoice.payments
+            or invoice.request.status == "Cancelled"):
+        return booking_error("Services can only be added before payment is requested or recorded", 409)
+    return append_booking_service(invoice.request, invoice)
+
+
+def append_booking_service(req, invoice=None):
+    data = request.get_json(silent=True)
+    service_id = data.get("service_id") if isinstance(data, dict) else None
+    if type(service_id) is not int or service_id < 1:
+        return booking_error("Select a service")
+    if any(item.service_id == service_id for item in req.items):
+        return booking_error("This service is already on the request", 409)
+    service = Service.query.filter_by(id=service_id, is_active=True).first()
+    if service is None:
+        return booking_error("Active service not found", 404)
+    amount = None
+    if invoice is not None:
+        amount = service.price
+        if amount is None or amount <= 0:
+            return booking_error("Set a positive service price in the catalogue before adding it to a bill")
+        subtotal = invoice.effective_subtotal + amount
+        total = subtotal - invoice.discount_amount + invoice.tip_amount
+        if max(subtotal, total) > Decimal("9999999999.99"):
+            return booking_error("Updated bill exceeds the allowed amount")
+        invoice.subtotal = subtotal
+        invoice.total_amount = total
+    try:
+        req.items.append(RequestItem(service_id=service_id, amount=amount))
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        return booking_error("Service could not be saved. Refresh and try again.", 409)
+    return jsonify({"success": True, "message": "Service added", "data": serialize_request(req)}), 201
+
+
 @admin_bp.route("/invoices", methods=["GET"])
 @admin_required
 def get_active_invoices():
     invoices = Invoice.query.filter(Invoice.deleted_at.is_(None)).order_by(Invoice.id.desc()).all()
-    return jsonify({"success": True, "total": len(invoices),
-                    "data": [serialize_request(invoice.request) for invoice in invoices]}), 200
+    bills = []
+    for invoice in invoices:
+        bill = serialize_request(invoice.request)
+        bill["payment_receipts"] = [
+            {
+                "amount": str(payment.amount),
+                "paid_at": (
+                    (payment.paid_at if payment.paid_at.tzinfo is not None
+                     else payment.paid_at.replace(tzinfo=timezone.utc)).isoformat()
+                    if payment.paid_at else None
+                ),
+            }
+            for payment in invoice.payments
+        ]
+        bills.append(bill)
+    return jsonify({"success": True, "total": len(bills), "data": bills}), 200
 
 
 @admin_bp.route("/invoices/<int:invoice_id>", methods=["DELETE"])

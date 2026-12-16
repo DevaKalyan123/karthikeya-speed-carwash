@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import { Download, RefreshCw, CheckCircle2, Receipt, Car } from "lucide-react";
+import { Download, RefreshCw, CheckCircle2, Receipt, Car, Trash2 } from "lucide-react";
 import { toast } from "react-toastify";
-import { InvoiceAPI } from "../../services/api";
+import api, { InvoiceAPI } from "../../services/api";
 import { Link } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import "./PortalServicePages.css";
@@ -31,11 +31,34 @@ const money = (value: string | null) => value == null ? "—" : Number(value).to
 
 export default function MyBills() {
   const { user } = useAuth();
-  const base = user?.role === "management" ? "/management" : "/customer";
+  const isStaff = user?.role === "management";
+  const base = isStaff ? "/management" : "/customer";
   const [bills, setBills] = useState<Invoice[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [downloading, setDownloading] = useState<number | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const busy = loading || downloading !== null || deleting;
+
+  async function deleteForwardedBill(bill?: Invoice) {
+    if (!isStaff || busy) return;
+    const message = bill
+      ? `Remove bill ${bill.invoice_number} from your forwarded bills?`
+      : "Remove all forwarded bills from your list?";
+    if (!window.confirm(message)) return;
+
+    setDeleting(true);
+    try {
+      const path = bill ? `/invoices/forwarded/${bill.invoice_id}` : "/invoices/forwarded";
+      await api.delete(path);
+      await load();
+      toast.success(bill ? "Forwarded bill removed" : "Forwarded bills removed");
+    } catch {
+      toast.error("Unable to remove forwarded bills");
+    } finally {
+      setDeleting(false);
+    }
+  }
 
   const load = async () => {
     setLoading(true);
@@ -68,12 +91,23 @@ export default function MyBills() {
   };
 
   return <div className="ksp-page">
-    <header className="ksp-hero"><div className="ksp-hero-content"><span className="ksp-kicker"><Receipt size={15}/> PAYMENT RECORDS</span><h1>My Bills</h1><p>Completed payments and final invoices. Download your receipts whenever you need them.</p></div><button className="ksp-hero-button" disabled={loading} onClick={load}><RefreshCw size={18} className={loading ? "ksp-spin" : ""}/> Refresh</button></header>
+    <header className="ksp-hero"><div className="ksp-hero-content"><span className="ksp-kicker"><Receipt size={15}/>{isStaff ? "BILL SHARING" : "PAYMENT RECORDS"}</span><h1>{isStaff ? "Forwarded Bills" : "My Bills"}</h1><p>{isStaff ? "Download a forwarded bill to share it with the customer." : "View and download your completed bills."}</p></div><button className="ksp-hero-button" disabled={busy} onClick={load}><RefreshCw size={18} className={loading ? "ksp-spin" : ""}/> Refresh</button></header>
+    {isStaff && !loading && !error && bills.length > 0 && (
+      <div className="flex justify-end">
+        <button type="button" disabled={busy} onClick={() => deleteForwardedBill()}
+          className="secondary-btn inline-flex items-center gap-2 text-red-700">
+          <Trash2 size={18} /> Delete All
+        </button>
+      </div>
+    )}
     {loading && <div className="ksp-empty"><RefreshCw size={25} className="ksp-spin"/><p>Loading bills...</p></div>}
     {!loading && error && <p className="ksp-error">Unable to load bills. Please refresh.</p>}
     <div className="ksp-card-grid">
       {bills.map(bill => <div key={bill.invoice_id} className="ksp-record" data-state="Paid">
         <div className="ksp-record-header"><div className="ksp-record-title"><span className="ksp-icon"><Receipt size={24}/></span><div><small>INVOICE</small><h2>{bill.invoice_number}</h2></div></div><span className="bg-green-100 text-green-700 rounded-full px-3 py-1 text-xs font-semibold flex gap-1 items-center"><CheckCircle2 size={14}/> Paid / Closed</span></div>
+        {isStaff ? (
+          <><p className="mt-4 font-semibold">{bill.customer_name}</p><p className="text-slate-500">{bill.car_number}</p></>
+        ) : <>
         <p className="mt-4 font-semibold">{bill.car_make || bill.car_name}</p><p className="text-slate-500">{bill.car_number}</p>
         {bill.customer_name && <p className="text-sm text-slate-600 mt-2">{bill.customer_name} {bill.mobile ? `· ${bill.mobile}` : ""}</p>}
         <div className="ksp-service-list space-y-2"><h3 className="ksp-section-label"><Car size={15}/> SERVICES</h3>
@@ -87,9 +121,18 @@ export default function MyBills() {
           <div className="flex justify-between font-bold text-xl border-t border-sky-200 pt-3"><span>Final Paid Amount</span><span className="text-sky-700">{money(bill.total_amount)}</span></div>
         </div>
         <div className="text-sm space-y-2 mt-4 text-slate-600"><p>Payment Method: {bill.payment_method === "UPI" ? "PP" : bill.payment_method || "—"}</p>{bill.transaction_id && <p>Transaction ID: {bill.transaction_id}</p>}{bill.paid_at && <p>Paid on: {new Date(bill.paid_at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })}</p>}</div>
-        <button onClick={() => download(bill)} disabled={downloading !== null} className="primary-btn mt-5 flex items-center gap-2"><Download size={18} /> {downloading === bill.invoice_id ? "Downloading..." : "Download Bill"}</button>
+        </>}
+        <div className="mt-5 flex flex-wrap gap-2">
+        <button onClick={() => download(bill)} disabled={busy} className="primary-btn flex items-center gap-2"><Download size={18} /> {downloading === bill.invoice_id ? "Downloading..." : "Download Bill"}</button>
+          {isStaff && (
+            <button type="button" disabled={busy} onClick={() => deleteForwardedBill(bill)}
+              className="secondary-btn inline-flex items-center gap-2 text-red-700">
+              <Trash2 size={18} /> Delete Bill
+            </button>
+          )}
+        </div>
       </div>)}
     </div>
-    {!loading && !error && !bills.length && <div className="ksp-empty"><Receipt size={44}/><h3>No completed bills yet</h3><p>Your invoice will appear here after admin confirms payment.</p><Link className="ksp-empty-link" to={`${base}/requests`}>View My Requests</Link></div>}
+    {!loading && !error && !bills.length && <div className="ksp-empty"><Receipt size={44}/><h3>{isStaff ? "No forwarded bills yet" : "No completed bills yet"}</h3><p>{isStaff ? "Bills sent to you by an admin will appear here." : "Your invoice will appear here after admin confirms payment."}</p><Link className="ksp-empty-link" to={`${base}/requests`}>View My Requests</Link></div>}
   </div>;
 }

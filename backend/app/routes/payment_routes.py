@@ -21,8 +21,8 @@ def error(message, status=400):
 @jwt_required()
 def select_payment_method(invoice_id):
     actor = booking_actor()
-    if not actor:
-        return error("Customer or active management access only", 403)
+    if not actor or actor.role != "customer":
+        return error("Customer access only", 403)
     request_ids = owned_requests(actor).with_entities(ServiceRequest.id)
     invoice = Invoice.query.filter(Invoice.id == invoice_id, Invoice.request_id.in_(request_ids), Invoice.deleted_at.is_(None)).with_for_update().first()
     if not invoice:

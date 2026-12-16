@@ -24,6 +24,9 @@ import {
 import { toast } from "react-toastify";
 import axios from "axios";
 import { AdminRequestListAPI } from "../../services/adminRequestListAPI";
+import { AdminBookingAPI } from "../../services/adminBookingAPI";
+import type { BookingDetails } from "../../services/adminBookingAPI";
+import AddBookingService from "./AddBookingService";
 import "./Requests.css";
 interface RequestData extends AppointmentDetails {
   request_id: number;
@@ -122,7 +125,9 @@ export default function Requests() {
   const [cancelReason, setCancelReason] = useState("");
   const [cancelling, setCancelling] = useState(false);
   const [vehicleTarget, setVehicleTarget] = useState<RequestData | null>(null);
-  const [correctedNumber, setCorrectedNumber] = useState("");
+  const [details, setDetails] = useState<BookingDetails>({
+    customer_name: "", mobile: "", car_make: "", car_number: "",
+  });
   const [correcting, setCorrecting] = useState(false);
   const load = async () => {
     setLoading(true);
@@ -154,19 +159,36 @@ export default function Requests() {
       toast.error(axios.isAxiosError(error) ? error.response?.data?.message || "Unable to remove request" : "Unable to remove request");
     } finally { setRemovingId(null); }
   };
-  const saveVehicleNumber = async () => {
+  const openDetails = (req: RequestData) => {
+    setDetails({
+      customer_name: req.customer_name || "",
+      mobile: req.mobile || "",
+      car_make: req.car_make || req.car_name || "",
+      car_number: req.car_number || "",
+    });
+    setVehicleTarget(req);
+  };
+
+  const saveDetails = async () => {
     if (!vehicleTarget || correcting) return;
-    const number = correctedNumber.replace(/\s+/g, "").toUpperCase();
-    if (!/^[A-Z0-9-]{1,20}$/.test(number)) { toast.error("Enter a valid vehicle number"); return; }
     setCorrecting(true);
     try {
-      const { data } = await AdminAPI.correctVehicleNumber(vehicleTarget.request_id, number);
-      toast.success(data.message);
+      const { data } = await AdminBookingAPI.editDetails(vehicleTarget.request_id, details);
+      setRequests(previous => previous.map(item => item.request_id === vehicleTarget.request_id ? data.data : item));
       setVehicleTarget(null);
-      await load();
-    } catch (error) { toast.error(axios.isAxiosError(error) ? error.response?.data?.message || "Unable to correct vehicle number" : "Unable to correct vehicle number"); }
-    finally { setCorrecting(false); }
+      toast.success(data.message);
+    } catch (error) {
+      toast.error(axios.isAxiosError(error) ? error.response?.data?.message || "Unable to save request details" : "Unable to save request details");
+    } finally {
+      setCorrecting(false);
+    }
   };
+
+  const addRequestService = async (req: RequestData, serviceId: number) => {
+    const { data } = await AdminBookingAPI.addRequestService(req.request_id, serviceId);
+    setRequests(previous => previous.map(item => item.request_id === req.request_id ? data.data : item));
+  };
+
   const cancel = async () => {
     if (!cancelTarget || cancelling) return;
     setCancelling(true);
@@ -509,7 +531,7 @@ export default function Requests() {
             <p className="kr-vehicle-number">{req.vehicle_type || "Car"} Number: <strong>{req.car_number}</strong></p>
             <p className="text-xs text-slate-500 mt-2">Received: {formatDate(requestDay(req.created_at) || null)}</p>
             {req.status !== "Pending" && <p className="text-sm font-semibold mt-2 text-sky-700">{req.status}{req.invoice_number ? ` · ${req.invoice_number}` : ""}</p>}
-            {req.status === "Pending" && <button type="button" className="text-sky-700 font-semibold text-sm inline-flex items-center gap-1 mt-2" disabled={loading || correcting} onClick={() => { setVehicleTarget(req); setCorrectedNumber(req.car_number || ""); }}><Pencil size={16}/> Edit Vehicle Number</button>}
+            {req.status === "Pending" && <button type="button" className="text-sky-700 font-semibold text-sm inline-flex items-center gap-1 mt-2" disabled={loading || correcting} onClick={() => openDetails(req)}><Pencil size={16}/> Edit Request Details</button>}
             </div></div>
             {/* Appointment Details */}
             <div className="kr-appointment space-y-3">
@@ -579,6 +601,15 @@ export default function Requests() {
                 </li>
               ))}
             </ul>
+            {req.status === "Pending" && (
+              <div className="mt-3">
+                <AddBookingService
+                  existingIds={req.services.map(service => service.service_id)}
+                  disabled={loading || correcting || removingId !== null}
+                  onAdd={serviceId => addRequestService(req, serviceId)}
+                />
+              </div>
+            )}
             {/* Appointment Actions */}
             <div className="kr-card-actions">
               {req.status === "Pending" && req.appointment_status === "Pending" && (
@@ -645,7 +676,31 @@ export default function Requests() {
       {/* ======================================
           ALTERNATIVE SLOT MODAL
       ====================================== */}
-      {vehicleTarget && <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4"><div role="dialog" aria-modal="true" aria-label="Correct vehicle number" className="bg-white rounded-2xl p-6 w-full max-w-md"><h2 className="text-xl font-bold">Edit Vehicle Number</h2><p className="text-sm text-slate-500 mt-2">Correct the registration number for {vehicleTarget.car_make || vehicleTarget.car_name}. This updates the registered vehicle and its linked requests.</p><label htmlFor="corrected-vehicle-number" className="field-label mt-4">Vehicle Number</label><input id="corrected-vehicle-number" className="form-input uppercase" maxLength={20} value={correctedNumber} onChange={e => setCorrectedNumber(e.target.value.toUpperCase())} disabled={correcting}/><div className="flex gap-3 mt-5"><button type="button" className="primary-btn" disabled={correcting} onClick={saveVehicleNumber}>{correcting ? "Saving..." : "Save Correction"}</button><button type="button" className="secondary-btn" disabled={correcting} onClick={() => setVehicleTarget(null)}>Cancel</button></div></div></div>}
+      {vehicleTarget && (
+        <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
+          <form
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="edit-request-title"
+            className="bg-white rounded-2xl p-6 w-full max-w-md max-h-[90vh] overflow-auto"
+            onSubmit={event => { event.preventDefault(); void saveDetails(); }}
+          >
+            <h2 id="edit-request-title" className="text-xl font-bold">Edit Request Details</h2>
+            <label className="field-label mt-4" htmlFor="booking-customer-name">Customer Name</label>
+            <input id="booking-customer-name" className="form-input" required maxLength={100} value={details.customer_name} disabled={correcting} onChange={event => setDetails({ ...details, customer_name: event.target.value })} />
+            <label className="field-label mt-3" htmlFor="booking-mobile">Mobile Number (Optional)</label>
+            <input id="booking-mobile" className="form-input" type="tel" inputMode="numeric" pattern="[6-9][0-9]{9}" maxLength={10} value={details.mobile} disabled={correcting} onChange={event => setDetails({ ...details, mobile: event.target.value })} />
+            <label className="field-label mt-3" htmlFor="booking-vehicle-make">Car Make / Model</label>
+            <input id="booking-vehicle-make" className="form-input" required maxLength={100} value={details.car_make} disabled={correcting} onChange={event => setDetails({ ...details, car_make: event.target.value })} />
+            <label className="field-label mt-3" htmlFor="booking-vehicle-number">Vehicle Number</label>
+            <input id="booking-vehicle-number" className="form-input uppercase" required maxLength={20} value={details.car_number} disabled={correcting} onChange={event => setDetails({ ...details, car_number: event.target.value.toUpperCase() })} />
+            <div className="flex gap-3 mt-5">
+              <button type="submit" className="primary-btn" disabled={correcting}>{correcting ? "Saving…" : "Save Details"}</button>
+              <button type="button" className="secondary-btn" disabled={correcting} onClick={() => setVehicleTarget(null)}>Cancel</button>
+            </div>
+          </form>
+        </div>
+      )}
       {appointmentRequest && (
         <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl p-6 w-full max-w-xl max-h-[90vh] overflow-auto">

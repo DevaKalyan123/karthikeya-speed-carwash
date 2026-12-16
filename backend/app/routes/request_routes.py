@@ -75,7 +75,6 @@ def create_request():
     except (ValueError, TypeError, OverflowError):
         return error("Invalid appointment date or time")
     try:
-        vehicle = Vehicle.query.filter_by(car_number=car_number).first()
         if actor.role in ("management", "admin"):
             # A phone number is a shared contact, never a customer identifier.
             customer = None
@@ -86,15 +85,21 @@ def create_request():
                 customer = Customer.query.filter_by(id=selected_id).with_for_update().first()
                 if not customer:
                     return error("Customer not found", 404)
-            if vehicle:
-                vehicle_customer = Customer.query.filter_by(id=vehicle.customer_id).with_for_update().first()
-                if not vehicle_customer:
-                    return error("Vehicle customer not found", 409)
-                if customer and customer.id != vehicle.customer_id:
-                    return error("Vehicle belongs to another customer", 409)
-                if mobile and vehicle_customer.mobile and vehicle_customer.mobile != mobile:
-                    return error("Vehicle belongs to another customer", 409)
-                customer = vehicle_customer
+            else:
+                # Walk-in forms without a selected customer can reuse a matching
+                # record when the plate and any supplied contact identify one.
+                matches = Customer.query.join(Vehicle, Vehicle.customer_id == Customer.id).filter(
+                    Vehicle.car_number == car_number
+                )
+                candidates = matches.order_by(Customer.id).limit(2).all()
+                if mobile:
+                    matching_mobile = matches.filter(Customer.mobile == mobile).order_by(Customer.id).limit(2).all()
+                    if matching_mobile or len(candidates) != 1 or candidates[0].mobile:
+                        candidates = matching_mobile
+                if len(candidates) > 1:
+                    return error("Select the customer for this vehicle number", 409)
+                if candidates:
+                    customer = Customer.query.filter_by(id=candidates[0].id).with_for_update().first()
             if customer and mobile and customer.mobile and customer.mobile != mobile:
                 return error("Mobile number differs from the selected customer. Correct the customer details first.", 409)
             if not customer:
@@ -111,14 +116,14 @@ def create_request():
                 if village and not customer.village:
                     customer.village = village
         else:
-            customer = Customer.query.filter_by(user_id=actor.id).first()
+            customer = Customer.query.filter_by(user_id=actor.id).with_for_update().first()
             if not customer:
                 return error("Customer not found", 404)
             if not customer.is_active:
                 return error("Customer account is archived", 403)
-        if vehicle and vehicle.customer_id != customer.id:
-            db.session.rollback()
-            return error("Vehicle is registered to another customer", 409)
+        vehicle = Vehicle.query.filter_by(
+            customer_id=customer.id, car_number=car_number
+        ).first()
         if vehicle and vehicle.vehicle_type != vehicle_type:
             db.session.rollback()
             return error("Vehicle type differs from the registered vehicle. Contact administrator.", 409)
@@ -154,8 +159,9 @@ def my_requests():
     records = query.order_by(ServiceRequest.id.desc()).all()
     result = []
     for req in records:
-        bill_deleted = req.invoice is not None and req.invoice.deleted_at is not None
-        invoice = None if bill_deleted else req.invoice
+        customer_invoice = req.invoice if actor.role == "customer" else None
+        bill_deleted = customer_invoice is not None and customer_invoice.deleted_at is not None
+        invoice = None if bill_deleted else customer_invoice
         payment = max(invoice.payments, key=lambda item: item.id, default=None) if invoice else None
         result.append({
             "request_id": req.id, "customer_name": req.contact_name or "", "mobile": req.contact_mobile or "",
@@ -179,7 +185,7 @@ def my_requests():
             "paid_at": payment.paid_at.isoformat() if payment and payment.paid_at else None,
             "services": [{"service_id": item.service_id, "service_name": item.service.service_name,
                           "price": str(item.service.price) if item.service.price is not None else None,
-                          "amount": str(item.amount) if item.amount is not None and not bill_deleted else None} for item in req.items],
+                          "amount": str(item.amount) if actor.role == "customer" and item.amount is not None and not bill_deleted else None} for item in req.items],
         })
     return jsonify({"success": True, "data": result}), 200
 
