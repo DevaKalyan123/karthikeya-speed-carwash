@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import {
   AdminAPI,
 } from "../../services/api";
@@ -117,8 +117,12 @@ export default function Requests() {
     useState(false);
   const [confirmingId, setConfirmingId] =
     useState<number | null>(null);
-  const [filter, setFilter] = useState("All");
-  const [period, setPeriod] = useState<"today" | "month" | "all" | "date">("today");
+  const [searchParams] = useSearchParams();
+  const opensPending = searchParams.get("status") === "pending";
+  const [filter, setFilter] = useState(opensPending ? "Pending" : "All");
+  const [period, setPeriod] = useState<"today" | "month" | "all" | "date">(
+    opensPending ? "all" : "today"
+  );
   const [selectedDate, setSelectedDate] = useState(getToday);
   const [removingId, setRemovingId] = useState<number | null>(null);
   const [cancelTarget, setCancelTarget] = useState<RequestData | null>(null);
@@ -447,7 +451,14 @@ export default function Requests() {
   const todayRequests = requests.filter(req => requestDay(req.created_at) === today);
   const monthRequests = requests.filter(req => requestDay(req.created_at).slice(0, 7) === month);
   const periodRequests = period === "today" ? todayRequests : period === "month" ? monthRequests : period === "date" ? requests.filter(req => requestDay(req.created_at) === selectedDate) : requests;
-  const filteredRequests = periodRequests.filter(req => filter === "All" || (filter === "Billed" || filter === "Bill Deleted" ? req.status === filter : req.status === "Pending" && req.appointment_status === filter));
+  const filteredRequests = periodRequests.filter(req => {
+    if (filter === "All") return true;
+    if (filter === "Pending" || filter === "Billed" || filter === "Bill Deleted") {
+      return req.status === filter;
+    }
+    return req.status === "Pending" &&
+      (req.appointment_status || "Not Scheduled") === filter;
+  });
   return (
     <div className="kr-requests">
       {/* Page Header */}
@@ -471,11 +482,11 @@ export default function Requests() {
         </button></div>
       </div>
       <div className="kr-stats">
-        {([{key:"today", title:"Today's Requests", count:todayRequests.length, caption:"Received today", icon:Clock}, {key:"month", title:"This Month's Requests", count:monthRequests.length, caption:"Current calendar month", icon:CalendarDays}, {key:"all", title:"All Requests", count:requests.length, caption:"All received dates", icon:ClipboardList}] as const).map(({icon: Icon, ...item}) => <button type="button" key={item.key} onClick={() => { setPeriod(item.key); setFilter("All"); }} aria-pressed={period === item.key} className={`kr-stat ${period === item.key ? "kr-stat-active" : ""}`}><span className="kr-stat-icon"><Icon size={21}/></span><ArrowUpRight size={18} className="kr-stat-arrow"/><span className="kr-stat-label">{item.title}</span><strong className="kr-stat-value">{loading || loadError ? "—" : item.count}</strong><small>{item.caption}</small></button>)}
+        {([{key:"today", title:"Today's Requests", count:todayRequests.length, caption:"Received today", icon:Clock}, {key:"month", title:"This Month's Requests", count:monthRequests.length, caption:"Current calendar month", icon:CalendarDays}, {key:"all", title:"All Requests", count:requests.length, caption:"All received dates", icon:ClipboardList}] as const).map(({icon: Icon, ...item}) => <button type="button" key={item.key} onClick={() => { setPeriod(item.key); }} aria-pressed={period === item.key} className={`kr-stat ${period === item.key ? "kr-stat-active" : ""}`}><span className="kr-stat-icon"><Icon size={21}/></span><ArrowUpRight size={18} className="kr-stat-arrow"/><span className="kr-stat-label">{item.title}</span><strong className="kr-stat-value">{loading || loadError ? "—" : item.count}</strong><small>{item.caption}</small></button>)}
       </div>
-      <div className="kr-filter-panel"><div className="kr-date-control"><CalendarDays size={20}/><label htmlFor="request-date" className="font-semibold">Request received date (IST)</label><input id="request-date" type="date" className="form-input w-auto" value={period === "date" ? selectedDate : period === "today" ? today : ""} onChange={e => { if (e.target.value) { setSelectedDate(e.target.value); setPeriod("date"); setFilter("All"); } else setPeriod("all"); }}/><span className="kr-result-count">{loading || loadError ? "—" : `${periodRequests.length} requests · ${filteredRequests.length} shown`}</span></div><p className="kr-filter-note">Counts include billed requests, but exclude cancelled or removed requests. Based on the date received, not appointment date.</p></div>
+      <div className="kr-filter-panel"><div className="kr-date-control"><CalendarDays size={20}/><label htmlFor="request-date" className="font-semibold">Request received date (IST)</label><input id="request-date" type="date" className="form-input w-auto" value={period === "date" ? selectedDate : period === "today" ? today : ""} onChange={e => { if (e.target.value) { setSelectedDate(e.target.value); setPeriod("date"); } else setPeriod("all"); }}/><span className="kr-result-count">{loading || loadError ? "—" : `${periodRequests.length} requests · ${filteredRequests.length} shown`}</span></div><p className="kr-filter-note">Counts include billed requests, but exclude cancelled or removed requests. Based on the date received, not appointment date.</p></div>
       {/* Filters */}
-      <div className="kr-filters" aria-label="Appointment status filters">
+      <div className="kr-filters" aria-label="Request and appointment status filters">
         {[
           "All",
           "Pending",
@@ -489,7 +500,10 @@ export default function Requests() {
             key={item}
             type="button"
             aria-pressed={filter === item}
-            onClick={() => setFilter(item)}
+            onClick={() => {
+              setFilter(item);
+              if (item === "Pending") setPeriod("all");
+            }}
             className={`kr-filter ${
               filter === item
                 ? "kr-filter-active"
@@ -513,22 +527,25 @@ export default function Requests() {
             <div className="kr-card-header">
               <div className="kr-customer"><span className="kr-avatar"><UserRound size={23}/></span><div><small>REQUEST #{req.request_id}</small><h2>{req.customer_name || "Walk-in Customer"}</h2></div></div>
               <span className={`px-3 py-1 rounded-full text-xs font-semibold ${
-                statusClass(req.appointment_status)
+                statusClass(req.appointment_status || "Not Scheduled")
               }`}>
                 {req.appointment_status === "Pending"
                   ? "Pending Approval"
-                  : req.appointment_status}
+                  : req.appointment_status || "Not Scheduled"}
               </span>
             </div>
-            <p className="kr-contact">
-              {[req.mobile, req.village].filter(Boolean).join(" · ")}
-            </p>
+            <dl className="kr-contact grid grid-cols-2 gap-x-3 gap-y-2">
+              <div><dt className="font-semibold">Mobile</dt><dd>{req.mobile?.trim() || "—"}</dd></div>
+              <div><dt className="font-semibold">Village / City</dt><dd>{req.village?.trim() || "—"}</dd></div>
+              <div><dt className="font-semibold">Request Status</dt><dd>{req.status}</dd></div>
+              <div><dt className="font-semibold">Appointment Status</dt><dd>{req.appointment_status || "Not Scheduled"}</dd></div>
+            </dl>
             <p className="kr-source">{req.booking_source === "Management" || req.booking_source === "Admin" ? `Walk-in · Booked by ${req.booked_by_name || req.booking_source}` : "Customer booking"}</p>
             <div className="kr-vehicle"><span className="kr-vehicle-icon"><Car size={23}/></span><div>
             <p className="kr-vehicle-make">
-              {req.vehicle_type || "Car"} Make: {req.car_make || req.car_name}
+              {req.vehicle_type || "Car"} Make: {req.car_make || req.car_name || "—"}
             </p>
-            <p className="kr-vehicle-number">{req.vehicle_type || "Car"} Number: <strong>{req.car_number}</strong></p>
+            <p className="kr-vehicle-number">{req.vehicle_type || "Car"} Number: <strong>{req.car_number || "—"}</strong></p>
             <p className="text-xs text-slate-500 mt-2">Received: {formatDate(requestDay(req.created_at) || null)}</p>
             {req.status !== "Pending" && <p className="text-sm font-semibold mt-2 text-sky-700">{req.status}{req.invoice_number ? ` · ${req.invoice_number}` : ""}</p>}
             {req.status === "Pending" && <button type="button" className="text-sky-700 font-semibold text-sm inline-flex items-center gap-1 mt-2" disabled={loading || correcting} onClick={() => openDetails(req)}><Pencil size={16}/> Edit Request Details</button>}

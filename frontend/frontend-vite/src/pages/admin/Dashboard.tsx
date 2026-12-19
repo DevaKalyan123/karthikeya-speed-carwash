@@ -105,7 +105,7 @@ export default function Dashboard() {
   const cards: Metric[] = [
     { title: "Total Customers", value: summary?.total_customers, icon: Users, tone: "blue", detail: "Customer records", to: "/admin/customers" },
     { title: "Total Requests", value: summary?.total_requests, icon: Car, tone: "violet", detail: "Service bookings", to: "/admin/requests" },
-    { title: "Pending Requests", value: summary?.pending_requests, icon: Clock, tone: "amber", detail: "Awaiting service or billing", to: "/admin/requests" },
+    { title: "Pending Requests", value: summary?.pending_requests, icon: Clock, tone: "amber", detail: "Awaiting service or billing", to: "/admin/requests?status=pending" },
     { title: "Total Revenue", value: summary?.total_revenue, icon: IndianRupee, tone: "green", detail: "Includes tips and manual revenue", currency: true, to: "/admin/billing" },
     { title: "Service Revenue", value: summary?.total_service_revenue, icon: Wallet, tone: "teal", detail: "Revenue excluding tips", currency: true },
     { title: "Total Tips Received", value: summary?.total_tips, icon: Sparkles, tone: "pink", detail: "Included in total revenue", currency: true },
