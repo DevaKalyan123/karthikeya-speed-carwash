@@ -20,6 +20,9 @@ class Invoice(db.Model):
     deleted_at = db.Column(db.DateTime(timezone=True), nullable=True, index=True)
     deleted_by_user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=True)
 
+    razorpay_order_id = db.Column(db.String(100), nullable=True)
+    razorpay_amount_paise = db.Column(db.BigInteger, nullable=True)
+
     request = db.relationship("ServiceRequest", back_populates="invoice")
     payments = db.relationship("Payment", back_populates="invoice")
 

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { toast } from "react-toastify";
 import axios from "axios";
 import { CalendarDays, Clock, CheckCircle2, RefreshCw, Banknote, Smartphone, Trash2, ClipboardList, Car } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { RequestAPI, PaymentAPI } from "../../services/api";
 import type { AppointmentDetails, PaymentMethod } from "../../services/api";
 import { useAuth } from "../../context/AuthContext";
@@ -28,7 +28,7 @@ interface RequestData extends AppointmentDetails {
   tip_amount: string | null;
   total_amount: string | null;
   payment_status: string | null;
-  requested_payment_method: PaymentMethod | null;
+  requested_payment_method: PaymentMethod | "Razorpay" | null;
   services: { service_id: number; service_name: string; amount: string | null; price?: string | null }[];
 }
 
@@ -51,6 +51,7 @@ const statusClass = (status: string) => {
 };
 
 export default function MyRequests() {
+  const navigate = useNavigate();
   const { user } = useAuth();
   const isManagement = user?.role === "management";
   const base = isManagement ? "/management" : "/customer";
@@ -134,6 +135,10 @@ export default function MyRequests() {
     try {
       const { data } = await PaymentAPI.selectMethod(invoiceId, methods[invoiceId], (tip / 100).toFixed(2));
       toast.success(data.message || "Payment request sent to admin");
+      if (data.next_action === "razorpay_checkout") {
+        navigate("/customer/bills");
+        return;
+      }
       setTips(previous => { const next = { ...previous }; delete next[invoiceId]; return next; });
       setMethods(previous => { const next = { ...previous }; delete next[invoiceId]; return next; });
       await load();
@@ -224,13 +229,17 @@ export default function MyRequests() {
                     {(["Cash", "UPI"] as const).map((method) => {
                       const id = req.invoice_id!;
                       const Icon = method === "Cash" ? Banknote : Smartphone;
-                      return <button key={method} type="button" aria-pressed={methods[id] === method} disabled={paymentId !== null || loading || loadError} onClick={() => setMethods(prev => ({ ...prev, [id]: method }))} className={`flex items-center justify-center gap-2 rounded-xl border p-3 text-sm font-semibold ${methods[id] === method ? "border-sky-600 bg-sky-100 text-sky-800" : "bg-white border-slate-200"}`}><Icon size={18} />{method === "UPI" ? "PP" : "Cash"}</button>;
+                      return <button key={method} type="button" aria-pressed={methods[id] === method} disabled={paymentId !== null || loading || loadError} onClick={() => setMethods(prev => ({ ...prev, [id]: method }))} className={`flex items-center justify-center gap-2 rounded-xl border p-3 text-sm font-semibold ${methods[id] === method ? "border-sky-600 bg-sky-100 text-sky-800" : "bg-white border-slate-200"}`}><Icon size={18} />{method === "UPI" ? "PhonePe / UPI" : "Cash"}</button>;
                     })}
                   </div>
-                  <p className="text-xs text-slate-600">{methods[req.invoice_id] === "UPI" ? "Manual PP mode: this sends a request only. Online payment is not yet integrated." : "Pay at the service center. Admin will confirm the received payment."}</p>
-                  <button className="primary-btn w-full" disabled={!validTip || !methods[req.invoice_id] || paymentId !== null || loading || loadError} onClick={() => submitPayment(req.invoice_id!)}>{paymentId === req.invoice_id ? "Submitting..." : "Send Payment Request"}</button>
+                  <p className="text-xs text-slate-600">{methods[req.invoice_id] === "UPI" ? "Continue to My Bills for online checkout when available." : "Pay at the service center. Admin will confirm the received payment."}</p>
+                  <button className="primary-btn w-full" disabled={!validTip || !methods[req.invoice_id] || paymentId !== null || loading || loadError} onClick={() => submitPayment(req.invoice_id!)}>{paymentId === req.invoice_id ? "Submitting..." : methods[req.invoice_id!] === "UPI" ? "Continue" : "Send Payment Request"}</button>
                 </div>}
-                {req.payment_status === "Awaiting Confirmation" && <div className="bg-amber-100 text-amber-800 p-3 rounded-lg text-sm"><p className="font-semibold">Awaiting Admin Confirmation</p><p>Selected: {req.requested_payment_method === "UPI" ? "PP" : req.requested_payment_method}</p><p className="mt-1">Your bill will close after payment is verified. Refresh to check status.</p></div>}
+                {req.payment_status === "Awaiting Confirmation" && req.requested_payment_method === "Razorpay" && <div className="bg-sky-100 text-sky-800 p-3 rounded-lg text-sm">
+                  <p className="font-semibold">Online payment pending</p>
+                  <Link to="/customer/bills" className="underline font-semibold">Continue in My Bills</Link>
+                </div>}
+                {req.payment_status === "Awaiting Confirmation" && req.requested_payment_method !== "Razorpay" && <div className="bg-amber-100 text-amber-800 p-3 rounded-lg text-sm"><p className="font-semibold">Awaiting Admin Confirmation</p><p>Selected: {req.requested_payment_method === "UPI" ? "PP" : req.requested_payment_method}</p><p className="mt-1">Your bill will close after payment is verified. Refresh to check status.</p></div>}
                 {req.payment_status === "Paid" && <div className="bg-green-100 text-green-800 rounded-lg p-3 text-sm"><p className="font-semibold flex gap-2"><CheckCircle2 size={18} /> Bill Closed</p><Link to={`${base}/bills`} className="underline font-semibold">View invoice in My Bills</Link></div>}
               </div>
             )}

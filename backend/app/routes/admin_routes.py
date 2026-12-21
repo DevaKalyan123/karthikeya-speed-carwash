@@ -170,7 +170,14 @@ def serialize_request(req):
         "balance_amount": (
             str(invoice.total_amount - paid_amount) if invoice else None
         ),
-        "payment_method": payment.payment_method if payment else None,
+        "payments": [
+            {"payment_method": entry.payment_method, "amount": str(entry.amount)}
+            for entry in payments
+        ],
+        "payment_method": (
+            "Cash + PhonePe" if {entry.payment_method for entry in payments} == {"Cash", "UPI"}
+            else payment.payment_method if payment else None
+        ),
         "transaction_id": payment.transaction_id if payment else None,
         "paid_at": (
             payment.paid_at.isoformat() if payment and payment.paid_at else None
@@ -420,6 +427,8 @@ def delete_invoice(invoice_id):
     invoice = Invoice.query.filter(Invoice.id == invoice_id).with_for_update().first()
     if invoice is None or invoice.deleted_at is not None:
         return jsonify({"success": False, "message": "Active invoice not found"}), 404
+    if invoice.razorpay_order_id and invoice.payment_status == "Awaiting Confirmation":
+        return jsonify({"success": False, "message": "An open Razorpay checkout must be reconciled before deleting bills"}), 409
     try:
         invoice.deleted_at = datetime.now(timezone.utc)
         invoice.deleted_by_user_id = int(get_jwt_identity())
@@ -445,6 +454,9 @@ def delete_all_invoices():
         if {invoice.id for invoice in invoices} != set(expected_ids):
             db.session.rollback()
             return jsonify({"success": False, "message": "Billing records changed. Refresh and confirm again."}), 409
+        if any(invoice.razorpay_order_id and invoice.payment_status == "Awaiting Confirmation" for invoice in invoices):
+            db.session.rollback()
+            return jsonify({"success": False, "message": "An open Razorpay checkout must be reconciled before deleting bills"}), 409
         now = datetime.now(timezone.utc)
         actor_id = int(get_jwt_identity())
         for invoice in invoices:

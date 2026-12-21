@@ -2,6 +2,7 @@ from flask import Blueprint, jsonify, request, send_file
 from flask_jwt_extended import jwt_required, get_jwt_identity
 from sqlalchemy.dialects.postgresql import insert
 from app.extensions import db
+from app.routes.razorpay_routes import test_checkout_enabled
 from app.models.user import User
 from app.models.invoice import Invoice
 from app.models.customer import Customer
@@ -61,8 +62,9 @@ def my_invoices():
     actor = booking_actor()
     if not actor:
         return jsonify({"success": False, "message": "Customer or active management access only"}), 403
-    query = Invoice.query.join(ServiceRequest).filter(ServiceRequest.status != "Cancelled", Invoice.payment_status == "Paid", Invoice.deleted_at.is_(None))
+    query = Invoice.query.join(ServiceRequest).filter(ServiceRequest.status != "Cancelled", Invoice.deleted_at.is_(None))
     if actor.role == "management":
+        query = query.filter(Invoice.payment_status == "Paid")
         forwarded = query.join(
             StaffInvoiceShare, StaffInvoiceShare.invoice_id == Invoice.id
         ).filter(StaffInvoiceShare.staff_user_id == actor.id).order_by(
@@ -84,6 +86,14 @@ def my_invoices():
         if not customer:
             return jsonify({"success": False, "message": "Customer not found"}), 404
         query = query.filter(ServiceRequest.customer_id == customer.id)
+        if test_checkout_enabled():
+            query = query.filter(
+                (Invoice.payment_status == "Paid")
+                | ((Invoice.payment_status == "Awaiting Confirmation")
+                   & (Invoice.requested_payment_method == "Razorpay"))
+            )
+        else:
+            query = query.filter(Invoice.payment_status == "Paid")
     invoices = query.order_by(Invoice.id.desc()).all()
     result = []
     for invoice in invoices:
@@ -101,6 +111,14 @@ def my_invoices():
             "service_amount": str(invoice.service_amount), "tip_amount": str(invoice.tip_amount),
             "total_amount": str(invoice.total_amount), "payment_status": invoice.payment_status,
             "payment_method": payment.payment_method if payment else ("No Payment Required" if invoice.total_amount == 0 else None),
+            "online_payment_available": test_checkout_enabled() and (
+                invoice.payment_status == "Awaiting Confirmation"
+                and invoice.requested_payment_method == "Razorpay"
+                and invoice.total_amount > sum(item.amount for item in invoice.payments)
+            ),
+            "online_payment_started": invoice.payment_status == "Awaiting Confirmation"
+                and invoice.requested_payment_method == "Razorpay"
+                and bool(invoice.razorpay_order_id),
             "transaction_id": payment.transaction_id if payment else None,
             "paid_at": payment.paid_at.isoformat() if payment and payment.paid_at else None,
             "created_at": invoice.created_at.isoformat(),
